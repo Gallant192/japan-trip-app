@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Japan trip</title>
+<meta name="theme-color" content="#1d2a52">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Japan trip">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf2,#141a33);--ink:light-dark(#1d2a52,#f3efe6);--soft:light-dark(#5a6386,#aab1cf);--card:light-dark(#ffffff,#1e2647);--line:light-dark(#e6dfd2,#2f3961);--red:#e2412c;--ind:#1d2a52;--sun:#ffc23d;--teal:#1f9e8f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Dela Gothic One","M PLUS Rounded 1c",sans-serif;font-weight:400;line-height:1.1;margin:0}
+a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<style>
+#home{height:100vh;height:100dvh;background:var(--ind);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom));position:relative;overflow:hidden;display:flex;flex-direction:column}
+#home::before{content:"";position:absolute;right:-80px;top:-80px;width:200px;height:200px;border-radius:50%;background:var(--red)}
+#home .wrap{position:relative;flex:1;display:flex;flex-direction:column;width:100%;min-height:0}
+#home h1{font-size:clamp(28px,7.5vw,40px);margin-bottom:12px}
+#home p.sub{color:#c9cfee;margin:4px 0 12px;font-size:15px}
+.big{flex:1;min-height:0;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:10px}
+.poster{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;border:0;padding:0;border-radius:22px;overflow:hidden;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:transform .15s;background:#121a3d}
+.poster:active{transform:scale(.98)}
+.poster .art{position:relative;flex:1;min-height:0}
+.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.poster .nm{position:absolute;left:0;right:0;bottom:14px;padding:0 16px;font-family:"Dela Gothic One",sans-serif;font-size:clamp(34px,11vw,64px);line-height:1;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.55)}
+.poster .band{display:flex;align-items:baseline;gap:10px;padding:8px 16px 10px;color:#fff;white-space:nowrap}
+.poster .band b{font-size:17px}
+.poster .band span{font-size:13px;opacity:.85;overflow:hidden;text-overflow:ellipsis}
+.p-tokyo img{object-position:50% 42%}.p-tokyo .band{background:#1d3b5c}
+.p-kyoto img{object-position:50% 40%}.p-kyoto .band{background:#8a3a1e}
+.p-other img{object-position:50% 38%}.p-other .band{background:#1f5a5a}
+html.land #home{padding:calc(12px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom))}
+html.land .poster img{object-position:50% 30%}
+html.land .p-tokyo img,html.land .p-kyoto img{height:124%;object-position:50% 0}
+html.land #home .wrap{max-width:none;padding:0 24px}
+html.land #home h1{font-size:clamp(24px,6vh,38px);margin-bottom:10px}
+html.land #home p.sub{margin:2px 0 10px}
+html.land .big{grid-template-rows:none;grid-template-columns:repeat(3,minmax(0,1fr))}
+html.land .poster .nm{font-size:clamp(28px,5vw,64px)}
+html.land .poster .band{display:block;padding:8px 14px 10px}html.land .poster .band b,html.land .poster .band span{display:block}html.land .poster .band span{white-space:nowrap}
+</style>
+<script>
+(function(){var r=document.documentElement;function fit(){r.classList.toggle('land',innerWidth>innerHeight&&innerWidth>=560)}
+fit();addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,250)})})();
+</script>
+<section id="home">
+  <div class="wrap">
+    <h1>Japan trip</h1>
+    <div class="big">
+      <button class="poster p-tokyo" data-go="tokyo" aria-label="Open Tokyo">
+        <div class="art"><img src="tokyo.jpg" alt=""><div class="nm">TOKYO</div></div>
+      </button>
+      <button class="poster p-kyoto" data-go="kyoto" aria-label="Open Kyoto">
+        <div class="art"><img src="kyoto.jpg" alt=""><div class="nm">KYOTO</div></div>
+      </button>
+      <button class="poster p-other" data-go="other" aria-label="Open Other">
+        <div class="art"><img src="other.jpg" alt=""><div class="nm">OTHER</div></div>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- CITY / OTHER VIEW SHELL -->
+<style>
+#view{display:none;padding-bottom:48px}
+.top{position:sticky;top:0;z-index:1001;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 0 12px}
+.top .wrap{display:flex;align-items:center;gap:12px}
+.back{border:0;background:rgba(255,255,255,.18);border-radius:999px;min-height:44px;padding:0 16px;font-weight:700}
+.top h1{font-size:28px;flex:1}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
+.tab{flex:none;border:2px solid var(--line);background:var(--card);border-radius:999px;min-height:44px;padding:0 16px;font-weight:700}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel{padding-top:12px}
+.sec h2{font-size:22px;margin:22px 0 10px}
+.note{color:var(--soft);font-size:14px}
+</style>
+<section id="view">
+  <div class="top" id="topbar"><div class="wrap"><button class="back" id="back">← Home</button><h1 id="vtitle"></h1></div></div>
+  <div class="wrap">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="panel" id="panel"></div>
+  </div>
+</section>
+
+<!-- MAP + CARDS -->
+<style>
+.mapbox{border:2px solid var(--line);border-radius:20px;overflow:hidden;position:relative;height:min(62vh,520px);min-height:340px;background:light-dark(#e8e4dc,#1b2140)}
+#lmap{position:absolute;inset:0;font:inherit}
+.leaflet-container{font:13px "M PLUS Rounded 1c",system-ui,sans-serif}
+.leaflet-bar a{width:40px!important;height:40px!important;line-height:40px!important;font-size:22px!important}
+.leaflet-control-attribution{font-size:10px}
+.mfit{font-weight:800}
+.mcard{position:absolute;left:10px;right:10px;bottom:10px;z-index:1000;background:var(--card);border-radius:16px;padding:12px 14px;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.mcard[hidden]{display:none}
+.mcard .row{display:flex;gap:10px;align-items:flex-start}.mcard .row>div:nth-child(2){flex:1}
+.mcard .x{border:0;background:none;font-size:26px;line-height:1;min-width:44px;min-height:44px;margin:-10px -10px 0 0}
+.mcard .acts{margin-top:8px}
+.lpin{background:none;border:0}
+.lpin svg{display:block;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.lpin text{font:800 12px "M PLUS Rounded 1c",sans-serif}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:999px;min-height:40px;padding:0 14px;font-weight:700;font-size:14px}
+.chip[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.cards{display:grid;gap:12px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 16px;scroll-margin-top:80px}
+.card.hl{border-color:var(--red);box-shadow:0 0 0 3px rgba(226,65,44,.2)}
+.card .row{display:flex;gap:10px;align-items:flex-start}
+.num{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px}
+.card h3{font-size:18px}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;margin:4px 6px 0 0;background:var(--line)}
+.card p{margin:8px 0}
+.meta{font-size:14px;color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;font-weight:800;text-decoration:none;border:0;font-size:14px}
+.btn.go{background:var(--red);color:#fff}
+.btn.alt{background:var(--line);color:var(--ink)}
+.btn.seen{background:var(--teal);color:#fff}
+.dist{font-weight:800;color:var(--ink)}
+.nlink{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-decoration-thickness:2px;text-underline-offset:4px}
+.nlink:hover{text-decoration-color:var(--red)}
+.star{flex:none;border:0;background:none;font-size:28px;line-height:1;min-width:44px;min-height:44px;margin:-8px -8px 0 0;color:var(--soft);cursor:pointer}
+.star[aria-pressed=true]{color:#f5b301}
+.star.sm{margin:-10px 0 0 0}
+.chip.favchip[aria-pressed=true]{background:#f5b301;border-color:#f5b301;color:#1d2a52}
+</style>
+
+<!-- INFO BLOCKS -->
+<style>
+.list{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+.list li{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+.list b{display:block}
+.chk li{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.chk input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--teal)}
+.chk li.done span{text-decoration:line-through;color:var(--soft)}
+.phr{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.phr div{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+.phr .jp{font-size:20px;font-weight:800}
+.phr .ro{color:var(--red);font-weight:700}
+.conv{background:var(--sun);color:var(--ind);border-radius:20px;padding:16px}
+.conv label{font-weight:800;font-size:14px;display:block;margin-bottom:4px}
+.conv input{font:inherit;font-size:22px;font-weight:800;width:100%;border:0;border-radius:12px;padding:10px 12px;background:#fff;color:var(--ind)}
+.conv .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.conv .rate{margin-top:10px}.conv .rate input{font-size:16px}
+.reg{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden}
+.reg td,.reg th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+.reg th{background:var(--ind);color:#fff;font-weight:700}
+textarea{width:100%;min-height:140px;font:inherit;font-size:16px;border:2px solid var(--line);border-radius:16px;padding:12px;background:var(--card);color:var(--ink)}
+.sos{background:var(--red);color:#fff;border-radius:20px;padding:16px}
+.sos b{font-size:28px;font-family:"Dela Gothic One",sans-serif;font-weight:400}
+</style>
+
+<!-- TRIP -->
+<style>
+.trip{display:grid;gap:12px}
+.box{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 16px}
+.box h3{font-size:18px;margin-bottom:6px}
+.box label{display:block;font-weight:800;font-size:14px;margin:10px 0 4px}
+.box input{font:inherit;font-size:16px;width:100%;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink)}
+.code{font:800 18px ui-monospace,Menlo,monospace;letter-spacing:.06em;word-break:break-all}
+.who{font-size:13px;color:var(--soft);font-weight:700;margin-top:4px}
+.who b{color:#c98f00;display:inline}
+.ok{color:var(--teal);font-weight:800}.err{color:var(--red);font-weight:800}
+.ppl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.ppl span{background:var(--line);border-radius:999px;padding:2px 10px;font-weight:700;font-size:14px}
+</style>
+
+<script src="firebase-config.js"></script>
+<script src="sync.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+rules_version = '2';
+// Japan trip app. A trip is only reachable by its 16-character code (shared by invite link).
+// Nobody can list trips, so the code works like a password.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function okCode(c) { return c.matches('^[a-z0-9]{16}$'); }
+    function okHotel(h) {
+      return h == null || (h is map && h.keys().hasOnly(['lat','lng','a'])
+        && h.lat is number && h.lng is number && h.a is string && h.a.size() <= 80);
+    }
+    function okHotels(d) {
+      return !('hotels' in d) || (d.hotels is map && d.hotels.keys().hasOnly(['tokyo','kyoto'])
+        && okHotel(d.hotels.get('tokyo', null)) && okHotel(d.hotels.get('kyoto', null)));
+    }
+    match /trips/{code} {
+      allow get: if okCode(code);
+      allow list, delete: if false;
+      allow create: if okCode(code) && request.resource.data.keys().hasOnly(['hotels','created']) && okHotels(request.resource.data);
+      allow update: if okCode(code) && request.resource.data.keys().hasOnly(['hotels','created']) && okHotels(request.resource.data);
+
+      match /people/{person} {
+        allow read: if okCode(code) && exists(/databases/$(database)/documents/trips/$(code));
+        allow delete: if false;
+        allow write: if okCode(code) && person.size() <= 20
+          && exists(/databases/$(database)/documents/trips/$(code))
+          && request.resource.data.keys().hasOnly(['name','fav','seen','updated'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 24
+          && request.resource.data.fav is list && request.resource.data.fav.size() <= 200
+          && request.resource.data.seen is list && request.resource.data.seen.size() <= 200;
+      }
+    }
+  }
+}
