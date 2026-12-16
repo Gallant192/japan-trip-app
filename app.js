@@ -135,6 +135,13 @@ function styleFor(dark){
   const k=dark?"dark":"liberty";
   return STYLES[k]||(STYLES[k]=fetch("https://tiles.openfreemap.org/styles/"+k).then(r=>r.json()).then(englishLabels).catch(e=>{delete STYLES[k];throw e}));
 }
+// Map credit (required by OpenStreetMap's license): shown briefly, then folds into a small ⓘ you can tap.
+function miniCredit(map){
+  const c=L.control.attribution({prefix:false,position:"bottomright"}).addTo(map),el=c.getContainer();
+  map.attributionControl=c;el.classList.add("credit");
+  const fold=()=>el.classList.add("mini");setTimeout(fold,5000);
+  L.DomEvent.on(el,"click",e=>{if(e.target.closest("a"))return;L.DomEvent.stop(e);el.classList.toggle("mini")});
+}
 function addBase(map,live=()=>LM===map){
   if(!L.maplibreGL)return;
   styleFor(themeDark()).then(st=>{if(!live())return;L.maplibreGL({style:st,attribution:ATTR}).addTo(map)})
@@ -143,7 +150,7 @@ function addBase(map,live=()=>LM===map){
 function initMap(key,list,keepView){
   const el=document.getElementById("lmap");if(!el||!window.L)return;
   let view=null;if(LM){if(keepView&&LMkey===key)view={c:LM.getCenter(),z:LM.getZoom()};LM.remove();LM=null}
-  LM=L.map(el,{zoomSnap:0.5,tap:true});LMkey=key;
+  LM=L.map(el,{zoomSnap:0.5,tap:true,attributionControl:false});LMkey=key;miniCredit(LM);
   addBase(LM);
   const h=hotelFor(key),pts=[];
   if(h){L.marker([h.lat,h.lng],{icon:hotelIcon(),title:"Your stay",zIndexOffset:-100}).addTo(LM);pts.push([h.lat,h.lng])}
@@ -338,7 +345,7 @@ function apCheck(){const s=$ap("ap-save");if(s)s.disabled=!(AP.loc&&$ap("ap-name
 function apSetLoc(l,zoom){
   AP.loc={lat:l.lat,lng:l.lng};const box=$ap("ap-map");box.hidden=false;
   if(!AP.map){
-    AP.map=L.map(box,{zoomSnap:.5});const me=AP.map;addBase(me,()=>AP&&AP.map===me);
+    AP.map=L.map(box,{zoomSnap:.5,attributionControl:false});miniCredit(AP.map);const me=AP.map;addBase(me,()=>AP&&AP.map===me);
     AP.marker=L.marker([l.lat,l.lng],{draggable:true,autoPan:true,icon:L.divIcon({className:"lpin",iconSize:[36,48],iconAnchor:[18,48],
       html:`<svg width="36" height="48" viewBox="0 0 30 40"><path d="M15 39 L3 22 a14 14 0 1 1 24 0 z" fill="#e2412c" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>`})}).addTo(me);
     AP.marker.on("dragend",()=>{const p=AP.marker.getLatLng();AP.loc={lat:p.lat,lng:p.lng}});
