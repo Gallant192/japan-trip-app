@@ -676,10 +676,17 @@ async function evAction(a){
 const view=document.getElementById("view"),home=document.getElementById("home"),tabsEl=document.getElementById("tabs"),panel=document.getElementById("panel"),top=document.getElementById("topbar");
 let cur=null,curKey=null,curTab=null;
 
+// Paint the edges outside the page (safe areas, wide or split screens, overscroll) and the browser bar in the current screen's colour.
+function edgeColor(){
+  const css=getComputedStyle(document.documentElement),k=!cur?"home":curKey;
+  const bar=css.getPropertyValue("--"+k).trim()||css.getPropertyValue("--home").trim();
+  document.documentElement.classList.toggle("onhome",!cur);
+  const m=document.querySelector('meta[name="theme-color"]');if(m&&bar&&!bar.startsWith("var"))m.content=bar;
+}
 function show(key){
-  if(!key||!(D[key]||key==="other"||key==="cal")){home.style.display="";view.style.display="none";cur=null;if(LM){LM.remove();LM=null}return}
+  if(!key||!(D[key]||key==="other"||key==="cal")){home.style.display="";view.style.display="none";cur=null;if(LM){LM.remove();LM=null}edgeColor();return}
   curKey=key;cur=key==="other"?otherView:key==="cal"?calView:cityView(key);
-  top.style.background=`var(--${key})`;top.style.color=`var(--${key}-ink)`;
+  top.style.background=`var(--${key})`;top.style.color=`var(--${key}-ink)`;setTimeout(edgeColor);
   document.getElementById("vtitle").textContent=key==="other"?"Other":key==="cal"?"Calendar":D[key].name;
   home.style.display="none";view.style.display="block";
   curTab=ls.get("jgh-tab-"+key,cur.tabs[0][0]);if(!cur.tabs.some(t=>t[0]===curTab))curTab=cur.tabs[0][0];
@@ -714,7 +721,7 @@ document.getElementById("view").addEventListener("click",e=>{
   const st=e.target.closest("[data-fav]");if(st){const n=st.dataset.fav;if(myFav[n])delete myFav[n];else myFav[n]=true;saveMine();draw(true);return}
   if(!panel.contains(e.target))return;
   const s=e.target.closest("[data-seen]");if(s){const n=s.dataset.seen;if(mySeen[n])delete mySeen[n];else mySeen[n]=true;saveMine();draw(true);return}
-  const th=e.target.closest("[data-theme-id]");if(th){applyTheme(th.dataset.themeId);draw();return}
+  const th=e.target.closest("[data-theme-id]");if(th){applyTheme(th.dataset.themeId);draw();edgeColor();return}
   const ce=e.target.closest("[data-cal]");if(ce){openEv({place:ce.dataset.cal});return}
   const en=e.target.closest("[data-ev-new]");if(en){openEv();return}
   const eo=e.target.closest("[data-ev-open]");if(eo){openEvDetail(eo.dataset.evOpen);return}

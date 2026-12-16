@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Japan trip">
-<script src="themes.js?v=18"></script>
+<script src="themes.js?v=19"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -21,6 +21,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fffaf2,#141a33);--ink:light-dark(#1d2a52,#f3efe6);--soft:light-dark(#5a6386,#aab1cf);--card:light-dark(#ffffff,#1e2647);--line:light-dark(#e6dfd2,#2f3961);--red:#e2412c;--ind:#1d2a52;--sun:#ffc23d;--teal:#1f9e8f;--home:var(--ind);--tokyo:#ffc23d;--osaka:#2f6fd6;--osaka-ink:#ffffff;--nara:#3f8f3f;--nara-ink:#ffffff;--tokyo-ink:#1d2a52;--kyoto:#e2412c;--kyoto-ink:#fff;--other:#1f9e8f;--other-ink:#fff;--cal:var(--home);--cal-ink:#fff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}html.onhome{background:var(--home)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Dela Gothic One","M PLUS Rounded 1c",sans-serif;font-weight:400;line-height:1.1;margin:0}
 a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
@@ -33,7 +34,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 
 <!-- HOME -->
 <style>
-#home{height:100vh;height:100dvh;background:var(--home);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom));position:relative;overflow:hidden;display:flex;flex-direction:column}
+#home{height:100vh;height:100dvh;background:var(--home);color:#fff;padding:calc(14px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(16px + env(safe-area-inset-bottom)) env(safe-area-inset-left);position:relative;overflow:hidden;display:flex;flex-direction:column}
 #home::before{content:"";position:absolute;right:-80px;top:-80px;width:200px;height:200px;border-radius:50%;background:var(--red)}
 #home .wrap{position:relative;flex:1;display:flex;flex-direction:column;width:100%;min-height:0}
 #home h1{font-size:clamp(28px,7.5vw,40px);margin-bottom:12px}
@@ -43,7 +44,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .big{flex:1;min-height:0;display:grid;grid-template-rows:repeat(4,minmax(0,1fr));gap:10px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}
 .pair .poster .nm{font-size:clamp(24px,8vw,48px)}
-.p-osaka img{object-position:50% 30%}.p-nara img{object-position:62% 45%}
+.p-osaka img{object-position:50% 30%}.p-nara img{object-position:78% 85%}
 .poster{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;border:0;padding:0;border-radius:22px;overflow:hidden;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:transform .15s;background:#121a3d}
 .poster:active{transform:scale(.98)}
 .poster .art{position:relative;flex:1;min-height:0}
@@ -55,9 +56,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .p-tokyo img{object-position:50% 42%}.p-tokyo .band{background:#1d3b5c}
 .p-kyoto img{object-position:50% 40%}.p-kyoto .band{background:#8a3a1e}
 .p-other img{object-position:50% 38%}.p-other .band{background:#1f5a5a}
-html.land #home{padding:calc(12px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom))}
+html.land #home{padding:calc(12px + env(safe-area-inset-top)) env(safe-area-inset-right) calc(14px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
 html.land .poster img{object-position:50% 30%}
 html.land .p-tokyo img,html.land .p-kyoto img{height:124%;object-position:50% 0}
+html.land .p-nara img{object-position:78% 80%}
 html.land #home .wrap{max-width:none;padding:0 24px}
 html.land #home h1{font-size:clamp(24px,6vh,38px);margin-bottom:10px}
 html.land #home p.sub{margin:2px 0 10px}
@@ -283,11 +285,11 @@ textarea{width:100%;min-height:140px;font:inherit;font-size:16px;border:2px soli
 .th b{display:block;font-size:15px}.th small{display:block;color:var(--soft);font-size:12px;line-height:1.3}
 </style>
 
-<script src="firebase-config.js?v=18"></script>
-<script src="sync.js?v=18"></script>
-<script src="vendor/leaflet.js?v=18"></script>
-<script src="vendor/maplibre-gl.js?v=18"></script>
-<script src="vendor/leaflet-maplibre-gl.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="firebase-config.js?v=19"></script>
+<script src="sync.js?v=19"></script>
+<script src="vendor/leaflet.js?v=19"></script>
+<script src="vendor/maplibre-gl.js?v=19"></script>
+<script src="vendor/leaflet-maplibre-gl.js?v=19"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
