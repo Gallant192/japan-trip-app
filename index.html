@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="onhome">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Japan trip">
-<script src="themes.js?v=19"></script>
+<script src="themes.js?v=20"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -21,7 +21,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fffaf2,#141a33);--ink:light-dark(#1d2a52,#f3efe6);--soft:light-dark(#5a6386,#aab1cf);--card:light-dark(#ffffff,#1e2647);--line:light-dark(#e6dfd2,#2f3961);--red:#e2412c;--ind:#1d2a52;--sun:#ffc23d;--teal:#1f9e8f;--home:var(--ind);--tokyo:#ffc23d;--osaka:#2f6fd6;--osaka-ink:#ffffff;--nara:#3f8f3f;--nara-ink:#ffffff;--tokyo-ink:#1d2a52;--kyoto:#e2412c;--kyoto-ink:#fff;--other:#1f9e8f;--other-ink:#fff;--cal:var(--home);--cal-ink:#fff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{background:var(--bg)}html.onhome{background:var(--home)}
+html{background:var(--bg)}html.onhome,html.onhome body{background:var(--home)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Dela Gothic One","M PLUS Rounded 1c",sans-serif;font-weight:400;line-height:1.1;margin:0}
 a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
@@ -285,11 +285,11 @@ textarea{width:100%;min-height:140px;font:inherit;font-size:16px;border:2px soli
 .th b{display:block;font-size:15px}.th small{display:block;color:var(--soft);font-size:12px;line-height:1.3}
 </style>
 
-<script src="firebase-config.js?v=19"></script>
-<script src="sync.js?v=19"></script>
-<script src="vendor/leaflet.js?v=19"></script>
-<script src="vendor/maplibre-gl.js?v=19"></script>
-<script src="vendor/leaflet-maplibre-gl.js?v=19"></script>
-<script src="app.js?v=19"></script>
+<script src="firebase-config.js?v=20"></script>
+<script src="sync.js?v=20"></script>
+<script src="vendor/leaflet.js?v=20"></script>
+<script src="vendor/maplibre-gl.js?v=20"></script>
+<script src="vendor/leaflet-maplibre-gl.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
