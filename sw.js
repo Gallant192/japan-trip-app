@@ -1,5 +1,5 @@
 // Offline support: keeps the app itself, and map tiles you've already looked at, on the phone.
-const V = "v3";
+const V = "v4";
 const SHELL = ["./", "index.html", "app.js", "sync.js", "firebase-config.js", "vendor/leaflet.js", "vendor/leaflet.css", "vendor/maplibre-gl.js", "vendor/maplibre-gl.css", "vendor/leaflet-maplibre-gl.js",
   "tokyo.jpg", "kyoto.jpg", "other.jpg", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 const TILE_MAX = 3000;

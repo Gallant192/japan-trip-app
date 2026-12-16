@@ -18,6 +18,25 @@ service cloud.firestore {
       allow create: if okCode(code) && request.resource.data.keys().hasOnly(['hotels','created']) && okHotels(request.resource.data);
       allow update: if okCode(code) && request.resource.data.keys().hasOnly(['hotels','created']) && okHotels(request.resource.data);
 
+      // Places someone in the group added. Anyone in the trip can add one; the app only offers
+      // "Remove" to the person who added it.
+      match /places/{place} {
+        allow read, delete: if okCode(code) && exists(/databases/$(database)/documents/trips/$(code));
+        allow update: if false;
+        allow create: if okCode(code)
+          && exists(/databases/$(database)/documents/trips/$(code))
+          && request.resource.data.keys().hasOnly(['city','n','c','lat','lng','a','d','link','by','byId','created'])
+          && request.resource.data.city in ['tokyo','kyoto']
+          && request.resource.data.n is string && request.resource.data.n.size() > 0 && request.resource.data.n.size() <= 80
+          && request.resource.data.c is string && request.resource.data.c.size() <= 20
+          && request.resource.data.lat is number && request.resource.data.lng is number
+          && request.resource.data.a is string && request.resource.data.a.size() <= 200
+          && request.resource.data.d is string && request.resource.data.d.size() <= 500
+          && request.resource.data.link is string && request.resource.data.link.size() <= 500
+          && request.resource.data.by is string && request.resource.data.by.size() <= 24
+          && request.resource.data.byId is string && request.resource.data.byId.size() <= 20;
+      }
+
       match /people/{person} {
         allow read: if okCode(code) && exists(/databases/$(database)/documents/trips/$(code));
         allow delete: if false;

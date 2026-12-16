@@ -56,11 +56,11 @@ kyoto:{
 }};
 
 const GID={"Surugaya Akihabara (game store)":"ChIJ3xEG1x2MGGARg82UkZdwYqo","Super Potato":"ChIJcUJuHqeOGGARd-7iN1Ijt2k","Retro Game Camp":"ChIJVVVVVRyMGGAR8QB6o6jL2og","Mandarake Nakano":"ChIJe68Dxs7zGGARjszCU53Vjyc","Mandarake Shibuya":"ChIJF2HRSKiMGGAR1qOAPQK1yko","Tower Records Shibuya":"ChIJ1Ya6fqiMGGAR8FTtP_6yeMg","Bic Camera Shibuya East":"ChIJ96xsBliLGGARbRP7edDwwog","Pokémon Center Mega Tokyo":"ChIJJWdNBG-NGGARVcT12Z5mXFw","Pokémon Center Tokyo DX & Pokémon Café":"ChIJCVAO3leJGGARvCoZ_hJkye4","Shibuya PARCO: Pokémon, Nintendo & Gundam":"ChIJm2vuYQCNGGARgIyy4mCFk88","THE GUNDAM BASE TOKYO":"ChIJIy1S0_mJGGAR2d0UgvPKUPg","Hikarigaoka (Digimon Adventure)":"ChIJ61_u4zDtGGARJdls-6VmOF0","animate Ikebukuro":"ChIJi0VhQ2-NGGARGsbajebyPVA","Ghibli Museum":"ChIJLYwD5TTuGGARBZKEP5BV4U0","Shin-Bungeiza":"ChIJvSWGGGeNGGARuxkd_FzsKwc","Shinjuku Wald 9":"ChIJSZWNWtuMGGARreT4_9UTBzg","Suruga-ya Kyoto Teramachi":"ChIJmZEAEb4IAWARsM8HNlc2lFw","Nintendo KYOTO":"ChIJ3dxPvegJAWARjuprBYA4hJE","Mandarake Kyoto":"ChIJPcvYqC8JAWARAxqMk9rhHOc","TOWER VINYL Kyoto":"ChIJt-Hr4RAJAWARrtbIXPpa-yM","Jet Set Kyoto":"ChIJTUHy95IIAWARRBqu7ixLkFI","BOOKOFF (Sanjo)":"ChIJ_aKMkOwIAWARSd32vjbIvnU","Pokémon Center Kyoto":"ChIJVVVVVZQIAWARUox_Y6uZHzw","Kyoto International Manga Museum":"ChIJh1qJf4YIAWARTAOFMHrSHvI","Demachiza":"ChIJEVPGZmgIAWARlmkd2cbpCbw","MOVIX Kyoto":"ChIJk2Q_t5MIAWARUmAO-4GNNFk"};
-const look=p=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(GID[p.n]?p.n:p.n+" "+p.a)}${GID[p.n]?`&query_place_id=${GID[p.n]}`:""}`;
+const look=p=>p.id?(p.link||`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.n+" "+(p.a||p.lat+","+p.lng))}`):`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(GID[p.n]?p.n:p.n+" "+p.a)}${GID[p.n]?`&query_place_id=${GID[p.n]}`:""}`;
 const phrases=[["これは動きますか？","Kore wa ugokimasu ka?","Does this work?"],["箱と説明書はありますか？","Hako to setsumeisho wa arimasu ka?","Does it have the box and manual?"],["免税できますか？","Menzei dekimasu ka?","Can I buy this tax-free?"],["レコードはどこですか？","Rekōdo wa doko desu ka?","Where are the records?"],["アニメのサントラはありますか？","Anime no santora wa arimasu ka?","Do you have anime soundtracks?"],["カードで払えますか？","Kādo de haraemasu ka?","Can I pay by card?"],["これをください","Kore o kudasai","I'll take this, please"],["ありがとうございます","Arigatō gozaimasu","Thank you"]];
 
-const CAT={games:"Games",vinyl:"Vinyl",anime:"Anime",pokemon:"Pokémon",gundam:"Gundam",digimon:"Digimon",museum:"Museum",movies:"Movies",electronics:"Electronics"};
-const CC={games:"#e2412c",vinyl:"#1f9e8f",anime:"#7b4fd6",pokemon:"#d99a00",gundam:"#2f6fd6",digimon:"#e8731c",museum:"#c2408a",movies:"#444a5e",electronics:"#3a4a85"};
+const CAT={games:"Games",vinyl:"Vinyl",anime:"Anime",pokemon:"Pokémon",gundam:"Gundam",digimon:"Digimon",museum:"Museum",movies:"Movies",electronics:"Electronics",food:"Food",sight:"Sight",shop:"Shopping",other:"Other"};
+const CC={games:"#e2412c",vinyl:"#1f9e8f",anime:"#7b4fd6",pokemon:"#d99a00",gundam:"#2f6fd6",digimon:"#e8731c",museum:"#c2408a",movies:"#444a5e",electronics:"#3a4a85",food:"#b5651d",sight:"#2e8b57",shop:"#9c4dcc",other:"#6b7280"};
 
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -73,35 +73,40 @@ const rid=n=>{const a="abcdefghijkmnpqrstuvwxyz23456789",b=crypto.getRandomValue
 const ME=ls.get("jgh-me",null)||rid(12);ls.set("jgh-me",ME);
 let myFav=ls.get("jgh-fav",{}),mySeen=ls.get("jgh-seen",{});
 let trip=ls.get("jgh-trip",null);          // {code,name} once joined
-let tripData=null,people=[],syncState="",syncErr="";
+let tripData=null,people=[],added=[],placesOff=false,syncState="",syncErr="";
 let unsubs=[];
 const SYNC=!!(window.TripSync&&TripSync.init());
 
+const pk=p=>p.id?"u:"+p.id:p.n;
 const others=()=>people.filter(p=>p.id!==ME);
-const favBy=n=>(myFav[n]?["You"]:[]).concat(others().filter(p=>(p.fav||[]).includes(n)).map(p=>p.name||"Someone"));
-const seenBy=n=>(mySeen[n]?["You"]:[]).concat(others().filter(p=>(p.seen||[]).includes(n)).map(p=>p.name||"Someone"));
+const favBy=p=>{const n=pk(p);return (myFav[n]?["You"]:[]).concat(others().filter(p=>(p.fav||[]).includes(n)).map(p=>p.name||"Someone"))};
+const seenBy=p=>{const n=pk(p);return (mySeen[n]?["You"]:[]).concat(others().filter(p=>(p.seen||[]).includes(n)).map(p=>p.name||"Someone"))};
 const hotelFor=k=>(tripData&&tripData.hotels&&tripData.hotels[k])||ls.get("jgh-hotel-"+k,null);
 const origin=k=>{const h=hotelFor(k);return h?{...h,label:"your stay"}:{...D[k].center,label:D[k].center.n}};
-const pass=(p,f)=>f==="all"||(f==="fav"?favBy(p.n).length>0:p.c===f);
+const tms=x=>x&&x.toMillis?x.toMillis():Date.now();
+const placesOf=k=>D[k].places.concat(added.filter(p=>p.city===k).sort((a,b)=>tms(a.created)-tms(b.created)));
+const pass=(p,f)=>f==="all"||(f==="fav"?favBy(p).length>0:p.c===f);
 
 function saveMine(){
   ls.set("jgh-fav",myFav);ls.set("jgh-seen",mySeen);
   if(trip&&SYNC)TripSync.savePerson(trip.code,ME,{name:trip.name,fav:Object.keys(myFav),seen:Object.keys(mySeen)}).catch(e=>{syncErr=e.message;redraw()});
 }
 function connect(){
-  unsubs.forEach(u=>u());unsubs=[];tripData=null;people=[];syncErr="";
+  unsubs.forEach(u=>u());unsubs=[];tripData=null;people=[];added=[];syncErr="";
   if(!trip||!SYNC)return;
   syncState="Connecting…";
   unsubs.push(TripSync.watchTrip(trip.code,d=>{tripData=d;syncState=d?"Synced":"Trip not found";redraw()},e=>{syncErr=e.message;redraw()}));
+  unsubs.push(TripSync.watchPlaces(trip.code,l=>{added=l;placesOff=false;redraw()},e=>{added=[];placesOff=true;redraw()}));
   unsubs.push(TripSync.watchPeople(trip.code,l=>{people=l;redraw()},e=>{syncErr=e.message;redraw()}));
   saveMine();
 }
 let rt=0;function redraw(){clearTimeout(rt);rt=setTimeout(()=>{if(cur)draw(true)},120)}
 
 /* ---------- small UI pieces ---------- */
-const starBtn=(p,cls)=>`<button class="star ${cls||""}" data-fav="${esc(p.n)}" aria-pressed="${!!myFav[p.n]}" aria-label="Favorite ${esc(p.n)}">${myFav[p.n]?"★":"☆"}</button>`;
+const starBtn=(p,cls)=>`<button class="star ${cls||""}" data-fav="${esc(pk(p))}" aria-pressed="${!!myFav[pk(p)]}" aria-label="Favorite ${esc(p.n)}">${myFav[pk(p)]?"★":"☆"}</button>`;
 function whoLine(p){
-  const f=favBy(p.n),s=seenBy(p.n).filter(x=>x!=="You"),o=[];
+  const f=favBy(p),s=seenBy(p).filter(x=>x!=="You"),o=[];
+  if(p.id)o.push(`➕ Added by ${p.byId===ME?"you":esc(p.by||"someone")}`);
   if(f.length&&(trip||f.some(x=>x!=="You")))o.push(`<b>★</b> ${esc(f.join(", "))}`);
   if(s.length)o.push(`✓ ${esc(s.join(", "))} visited`);
   return o.length?`<div class="who">${o.join(" · ")}</div>`:"";
@@ -111,9 +116,9 @@ function whoLine(p){
 let LM=null,LMkey=null;
 const DARK=matchMedia("(prefers-color-scheme: dark)");
 function pinIcon(p,i){
-  const star=favBy(p.n).length?`<circle cx="27" cy="5" r="8" fill="#f5b301" stroke="#fff" stroke-width="2"/><text x="27" y="9" text-anchor="middle" font-size="11" fill="#fff">★</text>`:"";
+  const star=favBy(p).length?`<circle cx="27" cy="5" r="8" fill="#f5b301" stroke="#fff" stroke-width="2"/><text x="27" y="9" text-anchor="middle" font-size="11" fill="#fff">★</text>`:"";
   return L.divIcon({className:"lpin",iconSize:[30,40],iconAnchor:[15,40],
-    html:`<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39 L3 22 a14 14 0 1 1 24 0 z" fill="${CC[p.c]}" stroke="#fff" stroke-width="2.5"/><text x="15" y="19" text-anchor="middle" fill="#fff">${i+1}</text>${star}</svg>`});
+    html:`<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39 L3 22 a14 14 0 1 1 24 0 z" fill="${CC[p.c]||CC.other}" stroke="#fff" stroke-width="2.5"/><text x="15" y="19" text-anchor="middle" fill="#fff">${i+1}</text>${star}</svg>`});
 }
 const hotelIcon=()=>L.divIcon({className:"lpin",iconSize:[32,32],iconAnchor:[16,16],
   html:`<svg width="32" height="32" viewBox="-16 -16 32 32"><rect x="-14" y="-14" width="28" height="28" rx="8" fill="#1d2a52" stroke="#fff" stroke-width="3"/><path d="M-8 6V-2L0 -9L8 -2V6Z" fill="#ffc23d"/></svg>`});
@@ -130,10 +135,10 @@ function styleFor(dark){
   const k=dark?"dark":"liberty";
   return STYLES[k]||(STYLES[k]=fetch("https://tiles.openfreemap.org/styles/"+k).then(r=>r.json()).then(englishLabels).catch(e=>{delete STYLES[k];throw e}));
 }
-function addBase(map){
+function addBase(map,live=()=>LM===map){
   if(!L.maplibreGL)return;
-  styleFor(DARK.matches).then(st=>{if(LM!==map)return;L.maplibreGL({style:st,attribution:ATTR}).addTo(map)})
-    .catch(()=>{const el=document.getElementById("lmap");if(el&&LM===map)map.attributionControl.addAttribution("Street map unavailable offline")});
+  styleFor(DARK.matches).then(st=>{if(!live())return;L.maplibreGL({style:st,attribution:ATTR}).addTo(map)})
+    .catch(()=>{const el=document.getElementById("lmap");if(live())map.attributionControl.addAttribution("Street map unavailable offline")});
 }
 function initMap(key,list,keepView){
   const el=document.getElementById("lmap");if(!el||!window.L)return;
@@ -151,9 +156,9 @@ function initMap(key,list,keepView){
   LM.on("click",hideCard);
 }
 function showCard(i){
-  const c=D[curKey],p=c.places[i],m=document.getElementById("mcard");if(!m)return;
+  const c=D[curKey],p=placesOf(curKey)[i],m=document.getElementById("mcard");if(!m)return;
   const o=origin(curKey);
-  m.innerHTML=`<div class="row"><div class="num" style="background:${CC[p.c]}">${i+1}</div><div><b><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></b><div class="meta">${CAT[p.c]} · ${km(o,p).toFixed(1)} km from ${esc(o.label)} · ${esc(p.h)}</div>${whoLine(p)}</div>${starBtn(p,"sm")}<button class="x" aria-label="Close">×</button></div><div class="acts"><a class="btn go" href="${dir(p,c.mode)}" target="_blank" rel="noopener">Directions</a><button class="btn alt" data-more="${i}">Details</button></div>`;
+  m.innerHTML=`<div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div><b><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></b><div class="meta">${CAT[p.c]||"Other"} · ${km(o,p).toFixed(1)} km from ${esc(o.label)}${p.h?" · "+esc(p.h):""}</div>${whoLine(p)}</div>${starBtn(p,"sm")}<button class="x" aria-label="Close">×</button></div><div class="acts"><a class="btn go" href="${dir(p,c.mode)}" target="_blank" rel="noopener">Directions</a><button class="btn alt" data-more="${i}">Details</button></div>`;
   m.hidden=false;m.dataset.i=i;
   m.querySelector(".x").onclick=hideCard;m.querySelector("[data-more]").onclick=()=>jump(i);
 }
@@ -161,16 +166,16 @@ function hideCard(){const m=document.getElementById("mcard");if(m){m.hidden=true
 
 /* ---------- lists ---------- */
 function placesHTML(key){
-  const list=D[key].places,o0=origin(key),mode=D[key].mode;
+  const list=placesOf(key),o0=origin(key),mode=D[key].mode;
   const filt=ls.get("jgh-f-"+key,"all");
   const vis=list.map((p,i)=>({p,i})).filter(x=>pass(x.p,filt));
   const cats=[...new Set(list.map(p=>p.c))];
-  let o=`<div class="chips">`+["all","fav",...cats].map(c=>`<button class="chip${c==="fav"?" favchip":""}" data-f="${c}" aria-pressed="${filt===c}">${c==="all"?"All":c==="fav"?`★ Favorites (${list.filter(p=>favBy(p.n).length).length})`:CAT[c]}</button>`).join("")+`</div>`;
+  let o=`<div class="chips">`+["all","fav",...cats].map(c=>`<button class="chip${c==="fav"?" favchip":""}" data-f="${c}" aria-pressed="${filt===c}">${c==="all"?"All":c==="fav"?`★ Favorites (${list.filter(p=>favBy(p).length).length})`:CAT[c]||c}</button>`).join("")+`</div><div class="acts addrow"><button class="btn go" data-add="${key}">＋ Add a place</button></div>`;
   o+=`<div class="cards">`+vis.map(({p,i})=>{
-    const sn=!!mySeen[p.n];
-    return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${CAT[p.c]}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
-    <p>${esc(p.d)}</p><div class="meta">📍 ${esc(p.a)}<br>🕒 ${esc(p.h)}</div>
-    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><a class="btn alt" href="${look(p)}" target="_blank" rel="noopener">☆ Save in Google Maps</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(p.n)}">${sn?"✓ Visited":"Mark visited"}</button></div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
+    const sn=!!mySeen[pk(p)];
+    return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${CAT[p.c]||"Other"}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
+    ${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div>
+    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><a class="btn alt" href="${look(p)}" target="_blank" rel="noopener">☆ Save in Google Maps</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button>${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
   return o;
 }
 
@@ -184,7 +189,7 @@ function cityView(key){
      const h=hotelFor(key);
      return `<div class="sec"><h2>${esc(c.name)} tips</h2><ul class="list">${c.tips.map(x=>`<li><b>${esc(x[0])}</b>${esc(x[1])}</li>`).join("")}</ul><h2>Your stay</h2><ul class="list"><li>${h?`<b>${esc(h.a||"Your stay")}</b><a class="btn go" style="margin-top:8px" href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=${c.mode}" target="_blank" rel="noopener">Directions back to your stay</a>`:`<b>Not set yet</b>Add it under Other → Trip to see distances from your stay and a way back.`}</li></ul></div>`;
    },
-   after(t,keep){if(t==="map"){const f=ls.get("jgh-f-"+key,"all");initMap(key,c.places.map((p,i)=>({...p,_i:i})).filter(p=>pass(p,f)),keep)}}
+   after(t,keep){if(t==="map"){const f=ls.get("jgh-f-"+key,"all");initMap(key,placesOf(key).map((p,i)=>({...p,_i:i})).filter(p=>pass(p,f)),keep)}}
   };
 }
 
@@ -260,6 +265,117 @@ const otherView={
   after(t){if(t==="yen")conv()}
 };
 
+
+/* ---------- add a place (shared with the trip) ---------- */
+// Reads what Google Maps / Apple Maps share: "Name\nAddress\nhttps://maps.app.goo.gl/…", a long link, or plain coordinates.
+function parseShare(t){
+  t=String(t||"").trim();
+  const urls=t.match(/https?:\/\/\S+/g)||[],link=urls[0]||"";
+  const lines=t.replace(/https?:\/\/\S+/g,"").split(/\n+/).map(x=>x.trim().replace(/^["“]|["”]$/g,"")).filter(Boolean);
+  let name=lines[0]||"",addr=lines.slice(1).join(", "),loc=null;
+  for(const u of urls){
+    loc=loc||parseLoc(u);
+    let m=u.match(/\/place\/([^/@?]+)/);
+    if(!m){const q=u.match(/[?&](?:q|query|name)=([^&]+)/);if(q&&!/^-?\d+\.\d+(,|%2C)/i.test(q[1]))m=q}
+    if(m&&!name){try{name=decodeURIComponent(m[1].replace(/\+/g," "))}catch(e){name=m[1]}}
+  }
+  if(!loc&&!urls.length&&parseLoc(t)){loc=parseLoc(t);name="";addr=""}
+  return {name:name.slice(0,80),addr:addr.slice(0,200),link:link.slice(0,500),loc};
+}
+const cityOf=s=>/kyoto|京都/i.test(s||"")?"kyoto":/tokyo|東京/i.test(s||"")?"tokyo":null;
+const nearestCity=l=>{const d=["tokyo","kyoto"].map(k=>[k,km(l,D[k].center)]).sort((a,b)=>a[1]-b[1])[0];return d[1]<80?d[0]:null};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// OpenStreetMap search (Nominatim): by name first, then by neighbourhood. At most one request a second.
+async function geocode(name,addr,city){
+  const C=D[city].center,town=city==="tokyo"?"Tokyo":"Kyoto",vb=[C.lng-.4,C.lat+.3,C.lng+.4,C.lat-.3].join(",");
+  const simp=String(addr||"").replace(/\b\d+\s*Chome[-\d\s]*/ig,"").replace(/〒?\s*\d{3}-\d{4}/g,"").replace(/,?\s*Japan\s*$/i,"").replace(/^[\s\d\-,]+/,"").trim();
+  const tries=[];
+  if(name)tries.push(name+", "+town);
+  if(name&&simp)tries.push(name+", "+simp);
+  if(simp)tries.push(simp);
+  if(name)tries.push(name);
+  for(let i=0;i<tries.length;i++){
+    if(i)await wait(1100);
+    const u="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=jp&accept-language=en&viewbox="+vb+"&q="+encodeURIComponent(tries[i]);
+    const r=await fetch(u).then(x=>x.json());
+    if(r&&r[0])return {lat:+r[0].lat,lng:+r[0].lon,label:r[0].display_name,exact:i<2&&!!name};
+  }
+  return null;
+}
+
+let AP=null; // the open "add a place" sheet
+function closeAdd(){if(!AP)return;if(AP.map)AP.map.remove();AP.el.remove();AP=null;document.body.style.overflow=""}
+function openAdd(city,text){
+  closeAdd();
+  const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","Add a place");
+  const can=SYNC&&trip&&!placesOff;
+  el.innerHTML=`<div class="sheet-in"><div class="row"><h2 style="flex:1">Add a place</h2><button class="x" data-ap="close" aria-label="Close">×</button></div>
+  ${can?`<p class="note">Everyone in the trip will see it, marked as added by you.</p>
+  <label for="ap-text">Paste a Google Maps link, or what Maps shares</label>
+  <textarea id="ap-text" rows="3" placeholder="In Google Maps: open the place → Share → Copy, then paste here. A place name works too.">${esc(text||"")}</textarea>
+  <div class="acts"><button class="btn go" data-ap="find">Find it</button><button class="btn alt" data-ap="here">Use where I am now</button></div>
+  <p id="ap-msg" class="note" aria-live="polite"></p>
+  <div id="ap-map" class="apmap" hidden></div>
+  <label for="ap-name">Name</label><input id="ap-name" maxlength="80">
+  <div class="g2"><div><label for="ap-city">City</label><select id="ap-city">${["tokyo","kyoto"].map(k=>`<option value="${k}"${k===city?" selected":""}>${D[k].name}</option>`).join("")}</select></div>
+  <div><label for="ap-cat">Type</label><select id="ap-cat">${Object.keys(CAT).map(k=>`<option value="${k}"${k==="other"?" selected":""}>${CAT[k]}</option>`).join("")}</select></div></div>
+  <label for="ap-note">Note (optional)</label><input id="ap-note" maxlength="300" placeholder="Why it's worth a visit">
+  <div class="acts"><button class="btn go" id="ap-save" data-ap="save" disabled>Add for everyone</button></div>`
+  :`<p>${placesOff&&trip?"Adding places needs a one-time update to the trip's Firebase rules. Ask whoever set up the trip.":SYNC?"Join the shared trip first, so everyone sees what you add.":"Sharing isn't set up in this copy of the app."}</p>${SYNC&&!trip?`<div class="acts"><button class="btn go" data-ap="trip">Go to Trip</button></div>`:""}`}</div>`;
+  document.body.appendChild(el);document.body.style.overflow="hidden";
+  AP={el,loc:null,link:"",addr:"",map:null,marker:null};
+  el.addEventListener("click",e=>{if(e.target===el){closeAdd();return}const b=e.target.closest("[data-ap]");if(b)apAction(b.dataset.ap)});
+  el.addEventListener("input",apCheck);el.addEventListener("change",e=>{if(e.target.id==="ap-city"&&AP.map&&!AP.loc)AP.map.setView(D[e.target.value].center,13)});
+  el.addEventListener("keydown",e=>{if(e.key==="Escape")closeAdd()});
+  if(can&&text)apAction("find");else{const f=el.querySelector("textarea,button");f&&f.focus()}
+}
+const $ap=id=>AP&&AP.el.querySelector("#"+id);
+function apMsg(t,cls){const m=$ap("ap-msg");if(m){m.className=cls||"note";m.textContent=t}}
+function apCheck(){const s=$ap("ap-save");if(s)s.disabled=!(AP.loc&&$ap("ap-name").value.trim())}
+function apSetLoc(l,zoom){
+  AP.loc={lat:l.lat,lng:l.lng};const box=$ap("ap-map");box.hidden=false;
+  if(!AP.map){
+    AP.map=L.map(box,{zoomSnap:.5});const me=AP.map;addBase(me,()=>AP&&AP.map===me);
+    AP.marker=L.marker([l.lat,l.lng],{draggable:true,autoPan:true,icon:L.divIcon({className:"lpin",iconSize:[36,48],iconAnchor:[18,48],
+      html:`<svg width="36" height="48" viewBox="0 0 30 40"><path d="M15 39 L3 22 a14 14 0 1 1 24 0 z" fill="#e2412c" stroke="#fff" stroke-width="2.5"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>`})}).addTo(me);
+    AP.marker.on("dragend",()=>{const p=AP.marker.getLatLng();AP.loc={lat:p.lat,lng:p.lng}});
+    me.on("click",e=>{AP.marker.setLatLng(e.latlng);AP.loc={lat:e.latlng.lat,lng:e.latlng.lng};apCheck()});
+  }
+  AP.marker.setLatLng([l.lat,l.lng]);AP.map.setView([l.lat,l.lng],zoom||17);setTimeout(()=>AP&&AP.map&&AP.map.invalidateSize(),50);
+  const c=nearestCity(l);if(c)$ap("ap-city").value=c;
+  apCheck();
+}
+async function apAction(a){
+  if(a==="close")return closeAdd();
+  if(a==="trip"){closeAdd();ls.set("jgh-tab-other","trip");location.hash="other";if(curKey==="other"){curTab="trip";show("other")}return}
+  if(a==="here"){
+    if(!navigator.geolocation){apMsg("Location isn't available on this device.","err");return}
+    apMsg("Getting your location…");
+    navigator.geolocation.getCurrentPosition(p=>{apMsg("Pin set where you are. Drag it if needed.","ok");apSetLoc({lat:p.coords.latitude,lng:p.coords.longitude})},
+      err=>apMsg("Couldn't get your location: "+err.message,"err"),{enableHighAccuracy:true,timeout:15000});return}
+  if(a==="find"){
+    const t=$ap("ap-text").value,s=parseShare(t);
+    if(!t.trim()){apMsg("Paste a link or type a place name first.","err");return}
+    AP.link=s.link;AP.addr=s.addr;
+    if(s.name&&!$ap("ap-name").value.trim())$ap("ap-name").value=s.name;
+    const city=cityOf(s.addr)||cityOf(s.name)||$ap("ap-city").value;$ap("ap-city").value=city;
+    if(s.loc){apMsg("Found the spot from the link. Drag the pin if it's off.","ok");apSetLoc(s.loc);return}
+    if(!s.name&&!s.addr){apMsg("That link doesn't say where the place is. Type the place name in the box and tap Find it again, or tap the map to drop the pin.","err");apSetLoc(D[city].center,13);AP.loc=null;apCheck();return}
+    apMsg("Looking it up…");
+    try{
+      const g=await geocode(s.name,s.addr,city);if(!AP)return;
+      if(g){apMsg((g.exact?"Found: ":"Closest match: ")+g.label.split(",").slice(0,3).join(",")+". Check the pin and drag it if it's off.",g.exact?"ok":"note");apSetLoc(g,g.exact?17:15)}
+      else{apMsg("Couldn't find it on the map. Tap the map where it is, or use \"Use where I am now\" when you're there.","err");apSetLoc(D[city].center,13);AP.loc=null;apCheck()}
+    }catch(e){apMsg("Couldn't search right now"+(navigator.onLine?"":" (you're offline)")+". Tap the map where it is instead.","err");apSetLoc(D[city].center,13);AP.loc=null;apCheck()}
+    return}
+  if(a==="save"){
+    const n=$ap("ap-name").value.trim(),city=$ap("ap-city").value;if(!n||!AP.loc)return;
+    const place={city,n,c:$ap("ap-cat").value,lat:+AP.loc.lat.toFixed(6),lng:+AP.loc.lng.toFixed(6),a:AP.addr||"",d:$ap("ap-note").value.trim(),link:AP.link||"",by:trip.name,byId:ME};
+    TripSync.addPlace(trip.code,place).catch(e=>alert("Couldn't add the place: "+e.message));
+    closeAdd();if(curKey!==city)location.hash=city;
+    return}
+}
+
 /* ---------- shell ---------- */
 const view=document.getElementById("view"),home=document.getElementById("home"),tabsEl=document.getElementById("tabs"),panel=document.getElementById("panel"),top=document.getElementById("topbar");
 let cur=null,curKey=null,curTab=null;
@@ -303,6 +419,8 @@ document.getElementById("view").addEventListener("click",e=>{
   if(!panel.contains(e.target))return;
   const f=e.target.closest("[data-f]");if(f){ls.set("jgh-f-"+curKey,f.dataset.f);draw(true);return}
   const s=e.target.closest("[data-seen]");if(s){const n=s.dataset.seen;if(mySeen[n])delete mySeen[n];else mySeen[n]=true;saveMine();draw(true);return}
+  const ad=e.target.closest("[data-add]");if(ad){openAdd(ad.dataset.add);return}
+  const un=e.target.closest("[data-unadd]");if(un){if(confirm("Remove this place for everyone?"))TripSync.removePlace(trip.code,un.dataset.unadd).catch(er=>alert("Couldn't remove it: "+er.message));return}
   const ac=e.target.closest("[data-act]");if(ac){tripAction(ac.dataset.act);return}
   const hs=e.target.closest("[data-hotel]");if(hs){const k=hs.dataset.hotel,v=document.getElementById("hp-"+k).value,l=document.getElementById("hl-"+k).value.trim(),old=hotelFor(k);
     const loc=v.trim()?parseLoc(v):old;if(!loc){alert(v.trim()?"Couldn't read a location in Japan from that. Paste a long Google Maps link or numbers like 35.68, 139.76.":"Add a location first.");return}
@@ -331,6 +449,9 @@ window.addEventListener("hashchange",route);
 addEventListener("online",redraw);addEventListener("offline",redraw);
 DARK.addEventListener&&DARK.addEventListener("change",()=>{if(curTab==="map")draw(true)});
 connect();route();
+// Android "Share to Japan trip" (Web Share Target): open the add form with what was shared.
+{const q=new URLSearchParams(location.search),t=[q.get("title"),q.get("text"),q.get("url")].filter(Boolean).join("\n");
+ if(t){history.replaceState(null,"",location.pathname+location.hash);openAdd(curKey&&curKey!=="other"?curKey:"tokyo",t)}}
 
 if("serviceWorker" in navigator&&window.isSecureContext){
   // When a new version installs, reload once so it shows right away.
