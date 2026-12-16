@@ -192,7 +192,7 @@ function placesHTML(key){
     const sn=!!mySeen[pk(p)];
     return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${CAT[p.c]||"Other"}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
     ${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div>
-    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
+    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
   return o;
 }
 
@@ -325,25 +325,28 @@ async function geocode(name,addr,city){
 
 let AP=null; // the open "add a place" sheet
 function closeAdd(){if(!AP)return;if(AP.map)AP.map.remove();AP.el.remove();AP=null;document.body.style.overflow=""}
-function openAdd(city,text){
-  closeAdd();
-  const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","Add a place");
+function openAdd(city,text,ex){
+  closeAdd();if(ex)city=ex.city;
+  const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",ex?"Edit place":"Add a place");
   const can=SYNC&&trip&&!placesOff;
-  el.innerHTML=`<div class="sheet-in"><div class="row"><h2 style="flex:1">Add a place</h2><button class="x" data-ap="close" aria-label="Close">×</button></div>
-  ${can?`<p class="note">Everyone in the trip will see it, marked as added by you.</p>
-  <label for="ap-text">Paste a Google Maps link, or what Maps shares</label>
+  el.innerHTML=`<div class="sheet-in"><div class="row"><h2 style="flex:1">${ex?"Edit place":"Add a place"}</h2><button class="x" data-ap="close" aria-label="Close">×</button></div>
+  ${can?`<p class="note">${ex?"Changes show for everyone. It stays marked as added by "+esc(ex.by||"someone")+". Paste a new link and tap Find it to move it, or drag the pin.":"Everyone in the trip will see it, marked as added by you."}</p>
+  <label for="ap-text">${ex?"New Google Maps link (optional)":"Paste a Google Maps link, or what Maps shares"}</label>
   <textarea id="ap-text" rows="3" placeholder="In Google Maps: open the place → Share → Copy, then paste here. A place name works too.">${esc(text||"")}</textarea>
   <div class="acts"><button class="btn go" data-ap="find">Find it</button><button class="btn alt" data-ap="here">Use where I am now</button></div>
   <p id="ap-msg" class="note" aria-live="polite"></p>
   <div id="ap-map" class="apmap" hidden></div>
   <label for="ap-name">Name</label><input id="ap-name" maxlength="80">
   <div class="g2"><div><label for="ap-city">City</label><select id="ap-city">${["tokyo","kyoto"].map(k=>`<option value="${k}"${k===city?" selected":""}>${D[k].name}</option>`).join("")}</select></div>
-  <div><label for="ap-cat">Type</label><select id="ap-cat">${Object.keys(CAT).map(k=>`<option value="${k}"${k==="other"?" selected":""}>${CAT[k]}</option>`).join("")}</select></div></div>
+  <div><label for="ap-cat">Type</label><select id="ap-cat">${Object.keys(CAT).map(k=>`<option value="${k}"${k===(ex&&CAT[ex.c]?ex.c:"other")?" selected":""}>${CAT[k]}</option>`).join("")}</select></div></div>
   <label for="ap-note">Note (optional)</label><input id="ap-note" maxlength="300" placeholder="Why it's worth a visit">
-  <div class="acts"><button class="btn go" id="ap-save" data-ap="save" disabled>Add for everyone</button></div>`
+  <label for="ap-addr">Address (optional)</label><input id="ap-addr" maxlength="200" placeholder="Filled in when Maps shares it">
+  <label for="ap-hours">Hours (optional)</label><input id="ap-hours" maxlength="150" placeholder="e.g. 11am–8pm, closed Tue">
+  <div class="acts"><button class="btn go" id="ap-save" data-ap="save" disabled>${ex?"Save changes":"Add for everyone"}</button></div>`
   :`<p>${placesOff&&trip?"Adding places needs a one-time update to the trip's Firebase rules. Ask whoever set up the trip.":SYNC?"Join the shared trip first, so everyone sees what you add.":"Sharing isn't set up in this copy of the app."}</p>${SYNC&&!trip?`<div class="acts"><button class="btn go" data-ap="trip">Go to Trip</button></div>`:""}`}</div>`;
   document.body.appendChild(el);document.body.style.overflow="hidden";
-  AP={el,loc:null,link:"",addr:"",map:null,marker:null};
+  AP={el,loc:null,link:ex?ex.link||"":"",addr:"",map:null,marker:null,ex:ex||null};
+  if(ex&&can){$ap("ap-name").value=ex.n||"";$ap("ap-note").value=ex.d||"";$ap("ap-addr").value=ex.a||"";$ap("ap-hours").value=ex.h||"";apSetLoc({lat:ex.lat,lng:ex.lng});$ap("ap-city").value=ex.city}
   el.addEventListener("click",e=>{if(e.target===el){closeAdd();return}const b=e.target.closest("[data-ap]");if(b)apAction(b.dataset.ap)});
   el.addEventListener("input",apCheck);el.addEventListener("change",e=>{if(e.target.id==="ap-city"&&AP.map&&!AP.loc)AP.map.setView(D[e.target.value].center,13)});
   el.addEventListener("keydown",e=>{if(e.key==="Escape")closeAdd()});
@@ -376,7 +379,7 @@ async function apAction(a){
   if(a==="find"){
     const t=$ap("ap-text").value,s=parseShare(t);
     if(!t.trim()){apMsg("Paste a link or type a place name first.","err");return}
-    AP.link=s.link;AP.addr=s.addr;
+    if(s.link)AP.link=s.link;AP.addr=s.addr;if(s.addr)$ap("ap-addr").value=s.addr;
     if(s.name&&!$ap("ap-name").value.trim())$ap("ap-name").value=s.name;
     const city=cityOf(s.addr)||cityOf(s.name)||$ap("ap-city").value;$ap("ap-city").value=city;
     if(s.loc){apMsg("Found the spot from the link. Drag the pin if it's off.","ok");apSetLoc(s.loc);return}
@@ -390,8 +393,11 @@ async function apAction(a){
     return}
   if(a==="save"){
     const n=$ap("ap-name").value.trim(),city=$ap("ap-city").value;if(!n||!AP.loc)return;
-    const place={city,n,c:$ap("ap-cat").value,lat:+AP.loc.lat.toFixed(6),lng:+AP.loc.lng.toFixed(6),a:AP.addr||"",d:$ap("ap-note").value.trim(),link:AP.link||"",by:trip.name,byId:ME};
-    TripSync.addPlace(trip.code,place).catch(e=>alert("Couldn't add the place: "+e.message));
+    const ex=AP.ex,h=$ap("ap-hours").value.trim();
+    const place={city,n,c:$ap("ap-cat").value,lat:+AP.loc.lat.toFixed(6),lng:+AP.loc.lng.toFixed(6),a:$ap("ap-addr").value.trim(),d:$ap("ap-note").value.trim(),link:AP.link||"",by:ex?ex.by:trip.name,byId:ex?ex.byId:ME};
+    if(h)place.h=h;
+    if(ex){if(ex.created)place.created=ex.created;TripSync.setItem(trip.code,"places",ex.id,place).catch(e=>alert("Couldn't save the changes: "+e.message))}
+    else TripSync.addPlace(trip.code,place).catch(e=>alert("Couldn't add the place: "+e.message));
     closeAdd();if(curKey!==city)location.hash=city;
     return}
 }
@@ -654,6 +660,7 @@ document.getElementById("view").addEventListener("click",e=>{
   const es=e.target.closest("[data-ev-show]");if(es){const[k,i]=es.dataset.evShow.split(":");ls.set("jgh-tab-"+k,"map");ls.set("jgh-f-"+k,"all");pendingCard=+i;location.hash=k;return}
   const tp=e.target.closest("[data-ap=trip]");if(tp){apAction("trip");return}
   const ad=e.target.closest("[data-add]");if(ad){openAdd(ad.dataset.add);return}
+  const edp=e.target.closest("[data-editp]");if(edp){const p=added.find(x=>x.id===edp.dataset.editp);if(p)openAdd(p.city,"",p);return}
   const un=e.target.closest("[data-unadd]");if(un){if(confirm("Remove this place for everyone?"))TripSync.removePlace(trip.code,un.dataset.unadd).catch(er=>alert("Couldn't remove it: "+er.message));return}
   const ac=e.target.closest("[data-act]");if(ac){tripAction(ac.dataset.act);return}
   const hs=e.target.closest("[data-hotel]");if(hs){const k=hs.dataset.hotel,v=document.getElementById("hp-"+k).value,l=document.getElementById("hl-"+k).value.trim(),old=hotelFor(k);
