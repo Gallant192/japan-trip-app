@@ -33,6 +33,7 @@ window.THEMES = {
 };
 (function () {
   var KEYS = ["bg", "ink", "soft", "card", "line", "red", "ind", "sun", "teal", "home", "tokyo", "tokyo-ink", "kyoto", "kyoto-ink", "other", "other-ink"];
+  function lum(hex) { var n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; }
   var mq = window.matchMedia("(prefers-color-scheme: dark)");
   window.themeId = function () { var t; try { t = JSON.parse(localStorage.getItem("jgh-theme")); } catch (e) {} return THEMES[t] ? t : "auto"; };
   window.themeDark = function () { var s = THEMES[themeId()].scheme; return s === "auto" ? mq.matches : s === "dark"; };
@@ -40,6 +41,11 @@ window.THEMES = {
     if (!THEMES[id]) id = "auto";
     var t = THEMES[id], r = document.documentElement, v = t.v || {};
     KEYS.forEach(function (k) { if (v[k]) r.style.setProperty("--" + k, v[k]); else r.style.removeProperty("--" + k); });
+    // Osaka and Nara take the theme's indigo and teal (or their own colours if a theme sets them).
+    [["osaka", v.osaka || v.ind], ["nara", v.nara || v.teal]].forEach(function (x) {
+      if (x[1]) { r.style.setProperty("--" + x[0], x[1]); r.style.setProperty("--" + x[0] + "-ink", lum(x[1]) > .55 ? (v.ink && lum(v.ink) < .3 ? v.ink : "#1d2a52") : "#ffffff"); }
+      else { r.style.removeProperty("--" + x[0]); r.style.removeProperty("--" + x[0] + "-ink"); }
+    });
     r.style.colorScheme = t.scheme === "auto" ? "" : t.scheme;
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.content = v.home || v.ind || "#1d2a52";

@@ -23,7 +23,7 @@ service cloud.firestore {
       match /places/{place} {
         function okPlace(d) {
           return d.keys().hasOnly(['city','n','c','lat','lng','a','h','d','link','by','byId','created','updated'])
-            && d.city in ['tokyo','kyoto']
+            && d.city in ['tokyo','kyoto','osaka','nara']
             && d.n is string && d.n.size() > 0 && d.n.size() <= 80
             && d.c is string && d.c.size() <= 20
             && d.lat is number && d.lng is number
