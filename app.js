@@ -62,6 +62,9 @@ const phrases=[["これは動きますか？","Kore wa ugokimasu ka?","Does this
 const CAT={games:"Games",vinyl:"Vinyl & music",anime:"Anime & figures",pokemon:"Pokémon",gundam:"Gundam",digimon:"Digimon",electronics:"Electronics",arcade:"Arcades",books:"Books & manga",
   movies:"Movies",museum:"Museums",shrine:"Shrines & history",sight:"Sights & views",nature:"Parks & nature",onsen:"Onsen & baths",
   food:"Food",cafe:"Cafés & sweets",bar:"Bars & nightlife",clothing:"Clothing",shop:"Shopping",other:"Other"};
+const EMO={games:"🎮",vinyl:"💿",anime:"🧸",pokemon:"⚡",gundam:"🤖",digimon:"📟",electronics:"🔌",arcade:"🕹️",books:"📚",
+  movies:"🎬",museum:"🏛️",shrine:"⛩️",sight:"🗼",nature:"🌳",onsen:"♨️",food:"🍜",cafe:"☕",bar:"🍻",clothing:"👕",shop:"🛍️",other:"📍"};
+const catName=c=>(EMO[c]||EMO.other)+" "+(CAT[c]||"Other");
 const CC={games:"#e2412c",vinyl:"#1f9e8f",anime:"#7b4fd6",pokemon:"#d99a00",gundam:"#2f6fd6",digimon:"#e8731c",electronics:"#3a4a85",arcade:"#d6336c",books:"#8a5a2b",
   movies:"#444a5e",museum:"#c2408a",shrine:"#b3261e",sight:"#2e8b57",nature:"#3f8f3f",onsen:"#4a90a4",
   food:"#c9611a",cafe:"#a0522d",bar:"#6a3d9a",clothing:"#00897b",shop:"#9c4dcc",other:"#6b7280"};
@@ -120,10 +123,12 @@ function whoLine(p){
 /* ---------- map ---------- */
 let LM=null,LMkey=null;
 const DARK=matchMedia("(prefers-color-scheme: dark)");
+// Pin: the type's emoji on a white disc inside a pin of the type's colour; list number in a small badge, ★ if anyone saved it.
 function pinIcon(p,i){
-  const star=favBy(p).length?`<circle cx="27" cy="5" r="8" fill="#f5b301" stroke="#fff" stroke-width="2"/><text x="27" y="9" text-anchor="middle" font-size="11" fill="#fff">★</text>`:"";
-  return L.divIcon({className:"lpin",iconSize:[30,40],iconAnchor:[15,40],
-    html:`<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39 L3 22 a14 14 0 1 1 24 0 z" fill="${CC[p.c]||CC.other}" stroke="#fff" stroke-width="2.5"/><text x="15" y="19" text-anchor="middle" fill="#fff">${i+1}</text>${star}</svg>`});
+  const col=CC[p.c]||CC.other;
+  const star=favBy(p).length?`<circle cx="30" cy="5" r="8" fill="#f5b301" stroke="#fff" stroke-width="2"/><text x="30" y="9" text-anchor="middle" font-size="11" fill="#fff">★</text>`:"";
+  return L.divIcon({className:"lpin",iconSize:[34,44],iconAnchor:[17,44],
+    html:`<svg width="34" height="44" viewBox="0 0 34 44"><path d="M17 43 L3.5 24 a15.5 15.5 0 1 1 27 0 z" fill="${col}" stroke="#fff" stroke-width="2.5"/><circle cx="17" cy="15.5" r="11" fill="#fff"/><text class="emo" x="17" y="21" text-anchor="middle">${EMO[p.c]||EMO.other}</text><circle cx="4" cy="5" r="7.5" fill="${col}" stroke="#fff" stroke-width="2"/><text class="pn" x="4" y="8.5" text-anchor="middle" fill="#fff">${i+1}</text>${star}</svg>`});
 }
 const hotelIcon=()=>L.divIcon({className:"lpin",iconSize:[32,32],iconAnchor:[16,16],
   html:`<svg width="32" height="32" viewBox="-16 -16 32 32"><rect x="-14" y="-14" width="28" height="28" rx="8" fill="#1d2a52" stroke="#fff" stroke-width="3"/><path d="M-8 6V-2L0 -9L8 -2V6Z" fill="#ffc23d"/></svg>`});
@@ -170,7 +175,7 @@ function initMap(key,list,keepView){
 function showCard(i){
   const c=D[curKey],p=placesOf(curKey)[i],m=document.getElementById("mcard");if(!m)return;
   const o=origin(curKey);
-  m.innerHTML=`<div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div><b><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></b><div class="meta">${CAT[p.c]||"Other"} · ${km(o,p).toFixed(1)} km from ${esc(o.label)}${p.h?" · "+esc(p.h):""}</div>${whoLine(p)}</div>${starBtn(p,"sm")}<button class="x" aria-label="Close">×</button></div><div class="acts"><a class="btn go" href="${dir(p,c.mode)}" target="_blank" rel="noopener">Directions</a><button class="btn alt" data-more="${i}">Details</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button></div>`;
+  m.innerHTML=`<div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div><b><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></b><div class="meta">${catName(p.c)} · ${km(o,p).toFixed(1)} km from ${esc(o.label)}${p.h?" · "+esc(p.h):""}</div>${whoLine(p)}</div>${starBtn(p,"sm")}<button class="x" aria-label="Close">×</button></div><div class="acts"><a class="btn go" href="${dir(p,c.mode)}" target="_blank" rel="noopener">Directions</a><button class="btn alt" data-more="${i}">Details</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button></div>`;
   m.hidden=false;m.dataset.i=i;
   m.querySelector(".x").onclick=hideCard;m.querySelector("[data-more]").onclick=()=>jump(i);
 }
@@ -185,12 +190,12 @@ function placesHTML(key){
   const opt=(v,t)=>`<option value="${v}"${filt===v?" selected":""}>${esc(t)}</option>`;
   let o=`<div class="filterbar"><label class="sr" for="filt-${key}">Show</label><select class="filt" id="filt-${key}" data-filt="${key}">`
     +opt("all",`All places (${list.length})`)+opt("fav",`★ Favorites (${list.filter(p=>favBy(p).length).length})`)
-    +`<optgroup label="Types">${has.map(c=>opt(c,`${CAT[c]} (${n(c)})`)).join("")}</optgroup>`
-    +(none.length?`<optgroup label="Nothing yet">${none.map(c=>opt(c,CAT[c]+" (0)")).join("")}</optgroup>`:"")
+    +`<optgroup label="Types">${has.map(c=>opt(c,`${catName(c)} (${n(c)})`)).join("")}</optgroup>`
+    +(none.length?`<optgroup label="Nothing yet">${none.map(c=>opt(c,catName(c)+" (0)")).join("")}</optgroup>`:"")
     +`</select><button class="btn go" data-add="${key}">＋ Add</button></div>`;
   o+=`<div class="cards">`+vis.map(({p,i})=>{
     const sn=!!mySeen[pk(p)];
-    return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${CAT[p.c]||"Other"}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
+    return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${catName(p.c)}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
     ${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div>
     <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
   return o;
@@ -338,7 +343,7 @@ function openAdd(city,text,ex){
   <div id="ap-map" class="apmap" hidden></div>
   <label for="ap-name">Name</label><input id="ap-name" maxlength="80">
   <div class="g2"><div><label for="ap-city">City</label><select id="ap-city">${["tokyo","kyoto"].map(k=>`<option value="${k}"${k===city?" selected":""}>${D[k].name}</option>`).join("")}</select></div>
-  <div><label for="ap-cat">Type</label><select id="ap-cat">${Object.keys(CAT).map(k=>`<option value="${k}"${k===(ex&&CAT[ex.c]?ex.c:"other")?" selected":""}>${CAT[k]}</option>`).join("")}</select></div></div>
+  <div><label for="ap-cat">Type</label><select id="ap-cat">${Object.keys(CAT).map(k=>`<option value="${k}"${k===(ex&&CAT[ex.c]?ex.c:"other")?" selected":""}>${catName(k)}</option>`).join("")}</select></div></div>
   <label for="ap-note">Note (optional)</label><input id="ap-note" maxlength="300" placeholder="Why it's worth a visit">
   <label for="ap-addr">Address (optional)</label><input id="ap-addr" maxlength="200" placeholder="Filled in when Maps shares it">
   <label for="ap-hours">Hours (optional)</label><input id="ap-hours" maxlength="150" placeholder="e.g. 11am–8pm, closed Tue">
