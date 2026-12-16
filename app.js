@@ -59,8 +59,12 @@ const GID={"Surugaya Akihabara (game store)":"ChIJ3xEG1x2MGGARg82UkZdwYqo","Supe
 const look=p=>p.id?(p.link||`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.n+" "+(p.a||p.lat+","+p.lng))}`):`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(GID[p.n]?p.n:p.n+" "+p.a)}${GID[p.n]?`&query_place_id=${GID[p.n]}`:""}`;
 const phrases=[["これは動きますか？","Kore wa ugokimasu ka?","Does this work?"],["箱と説明書はありますか？","Hako to setsumeisho wa arimasu ka?","Does it have the box and manual?"],["免税できますか？","Menzei dekimasu ka?","Can I buy this tax-free?"],["レコードはどこですか？","Rekōdo wa doko desu ka?","Where are the records?"],["アニメのサントラはありますか？","Anime no santora wa arimasu ka?","Do you have anime soundtracks?"],["カードで払えますか？","Kādo de haraemasu ka?","Can I pay by card?"],["これをください","Kore o kudasai","I'll take this, please"],["ありがとうございます","Arigatō gozaimasu","Thank you"]];
 
-const CAT={games:"Games",vinyl:"Vinyl",anime:"Anime",pokemon:"Pokémon",gundam:"Gundam",digimon:"Digimon",museum:"Museum",movies:"Movies",electronics:"Electronics",food:"Food",sight:"Sight",shop:"Shopping",other:"Other"};
-const CC={games:"#e2412c",vinyl:"#1f9e8f",anime:"#7b4fd6",pokemon:"#d99a00",gundam:"#2f6fd6",digimon:"#e8731c",museum:"#c2408a",movies:"#444a5e",electronics:"#3a4a85",food:"#b5651d",sight:"#2e8b57",shop:"#9c4dcc",other:"#6b7280"};
+const CAT={games:"Games",vinyl:"Vinyl & music",anime:"Anime & figures",pokemon:"Pokémon",gundam:"Gundam",digimon:"Digimon",electronics:"Electronics",arcade:"Arcades",books:"Books & manga",
+  movies:"Movies",museum:"Museums",shrine:"Shrines & history",sight:"Sights & views",nature:"Parks & nature",onsen:"Onsen & baths",
+  food:"Food",cafe:"Cafés & sweets",bar:"Bars & nightlife",clothing:"Clothing",shop:"Shopping",other:"Other"};
+const CC={games:"#e2412c",vinyl:"#1f9e8f",anime:"#7b4fd6",pokemon:"#d99a00",gundam:"#2f6fd6",digimon:"#e8731c",electronics:"#3a4a85",arcade:"#d6336c",books:"#8a5a2b",
+  movies:"#444a5e",museum:"#c2408a",shrine:"#b3261e",sight:"#2e8b57",nature:"#3f8f3f",onsen:"#4a90a4",
+  food:"#c9611a",cafe:"#a0522d",bar:"#6a3d9a",clothing:"#00897b",shop:"#9c4dcc",other:"#6b7280"};
 
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -176,8 +180,13 @@ function placesHTML(key){
   const list=placesOf(key),o0=origin(key),mode=D[key].mode;
   const filt=ls.get("jgh-f-"+key,"all");
   const vis=list.map((p,i)=>({p,i})).filter(x=>pass(x.p,filt));
-  const cats=[...new Set(list.map(p=>p.c))];
-  let o=`<div class="chips">`+["all","fav",...cats].map(c=>`<button class="chip${c==="fav"?" favchip":""}" data-f="${c}" aria-pressed="${filt===c}">${c==="all"?"All":c==="fav"?`★ Favorites (${list.filter(p=>favBy(p).length).length})`:CAT[c]||c}</button>`).join("")+`</div><div class="acts addrow"><button class="btn go" data-add="${key}">＋ Add a place</button></div>`;
+  const n=c=>list.filter(p=>p.c===c).length,cats=Object.keys(CAT),has=cats.filter(n),none=cats.filter(c=>!n(c));
+  const opt=(v,t)=>`<option value="${v}"${filt===v?" selected":""}>${esc(t)}</option>`;
+  let o=`<div class="filterbar"><label class="sr" for="filt-${key}">Show</label><select class="filt" id="filt-${key}" data-filt="${key}">`
+    +opt("all",`All places (${list.length})`)+opt("fav",`★ Favorites (${list.filter(p=>favBy(p).length).length})`)
+    +`<optgroup label="Types">${has.map(c=>opt(c,`${CAT[c]} (${n(c)})`)).join("")}</optgroup>`
+    +(none.length?`<optgroup label="Nothing yet">${none.map(c=>opt(c,CAT[c]+" (0)")).join("")}</optgroup>`:"")
+    +`</select><button class="btn go" data-add="${key}">＋ Add</button></div>`;
   o+=`<div class="cards">`+vis.map(({p,i})=>{
     const sn=!!mySeen[pk(p)];
     return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${CAT[p.c]||"Other"}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
@@ -426,7 +435,6 @@ tabsEl.addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(!b)r
 document.getElementById("view").addEventListener("click",e=>{
   const st=e.target.closest("[data-fav]");if(st){const n=st.dataset.fav;if(myFav[n])delete myFav[n];else myFav[n]=true;saveMine();draw(true);return}
   if(!panel.contains(e.target))return;
-  const f=e.target.closest("[data-f]");if(f){ls.set("jgh-f-"+curKey,f.dataset.f);draw(true);return}
   const s=e.target.closest("[data-seen]");if(s){const n=s.dataset.seen;if(mySeen[n])delete mySeen[n];else mySeen[n]=true;saveMine();draw(true);return}
   const th=e.target.closest("[data-theme-id]");if(th){applyTheme(th.dataset.themeId);draw();return}
   const ad=e.target.closest("[data-add]");if(ad){openAdd(ad.dataset.add);return}
@@ -439,10 +447,11 @@ document.getElementById("view").addEventListener("click",e=>{
     navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const l=document.getElementById("hl-"+k);setHotel(k,{lat:p.coords.latitude,lng:p.coords.longitude,a:(l&&l.value.trim())||"Your stay"})},err=>alert("Couldn't get your location: "+err.message),{enableHighAccuracy:true,timeout:15000}):alert("Location isn't available on this device.");return}
   const uh=e.target.closest("[data-unhotel]");if(uh){if(confirm("Clear this stay"+(trip?" for everyone in the trip":"")+"?"))setHotel(uh.dataset.unhotel,null);return}
 });
+panel.addEventListener("change",e=>{const f=e.target.closest("[data-filt]");if(f){ls.set("jgh-f-"+curKey,f.value);draw(true)}});
 panel.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="tname"){const b=panel.querySelector("[data-act=create],[data-act=join]");b&&b.click()}});
 function jump(i){
   ls.set("jgh-f-"+curKey,"all");
-  if(document.querySelector(`.chip[aria-pressed=true]`)?.dataset.f!=="all")draw(true);
+  if(document.querySelector(".filt")?.value!=="all")draw(true);
   const el=document.getElementById(`c-${curKey}-${i}`);if(!el)return;
   document.querySelectorAll(".card.hl").forEach(x=>x.classList.remove("hl"));
   el.classList.add("hl");el.scrollIntoView({behavior:"smooth",block:"center"});
