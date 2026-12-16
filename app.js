@@ -416,29 +416,17 @@ function evLoc(ev){
   return null;
 }
 
-// Stickers: picked by the person, or guessed from the title / the place's type.
-const STICKERS=["🍜","🍣","🍡","🍵","☕","🍻","🎮","🕹️","💿","🎤","🎬","⛩️","🏯","🗼","🌸","🦌","♨️","🛍️","👕","📚","✨","🚄","✈️","🏨","🎌","🎁"];
-const CAT_EMOJI={games:"🎮",vinyl:"💿",anime:"✨",pokemon:"⚡",gundam:"🤖",digimon:"🦖",electronics:"🔌",arcade:"🕹️",books:"📚",movies:"🎬",museum:"🏛️",shrine:"⛩️",sight:"🗼",nature:"🌳",onsen:"♨️",food:"🍜",cafe:"☕",bar:"🍻",clothing:"👕",shop:"🛍️",other:"📍"};
-const WORD_EMOJI=[[/ramen|noodle|udon|soba\b/i,"🍜"],[/sushi|sashimi/i,"🍣"],[/dango|sweets?\b|dessert|mochi/i,"🍡"],[/matcha|tea ceremony/i,"🍵"],[/coffee|caf[eé]|breakfast|brunch/i,"☕"],[/\b(beer|bars?|izakaya|drinks|sake|pub)\b/i,"🍻"],[/dinner|lunch|\beat\b|food|yakitori|tonkatsu/i,"🍱"],
-  [/karaoke/i,"🎤"],[/arcade/i,"🕹️"],[/\bgames?\b|retro/i,"🎮"],[/record|vinyl/i,"💿"],[/movie|cinema|\bfilm/i,"🎬"],[/shrine|temple|-dera\b|-ji\b|jinja|inari/i,"⛩️"],[/castle/i,"🏯"],[/\btower\b|\bview/i,"🗼"],[/\bdeer\b|\bnara\b/i,"🦌"],[/onsen|\bbaths?\b|sento/i,"♨️"],
-  [/\bshop|\bmall\b|market/i,"🛍️"],[/manga|\bbooks?\b/i,"📚"],[/\btrain|shinkansen|travel to|bullet/i,"🚄"],[/flight|\bfly\b|airport|\bplane/i,"✈️"],[/hotel|check.?in|check.?out/i,"🏨"],[/museum|ghibli/i,"🏛️"],[/pok[eé]mon/i,"⚡"],[/gundam/i,"🤖"],[/gift|souvenir/i,"🎁"],[/\bpark\b|garden|\bwalk|\bhike/i,"🌳"]];
-function guessSticker(title,placeRef){
-  for(const[r,e] of WORD_EMOJI)if(r.test(title||""))return e;
-  const f=placeRef&&findPlace(placeRef);if(f)return CAT_EMOJI[f.p.c]||"📍";
-  return "🎌";
-}
 const FUN=["#ff6b8b","#ff9f43","#2ec4b6","#4d96ff","#9b5de5","#f15bb5","#00a6c7","#e2412c","#3bb273","#ff7a59"];
 function evColor(ev){const L=evLoc(ev);if(L&&L.c&&CC[L.c])return CC[L.c];let h=0;for(const ch of ev.title||"")h=(h*31+ch.charCodeAt(0))>>>0;return FUN[h%FUN.length]}
-const evSticker=ev=>ev.e||guessSticker(ev.title,ev.place);
 
 // Trip countdown / day number, from the first planned day.
 function tripDayLabel(d){
   const days=events.map(e=>e.date).sort();if(!days.length)return"";
   const start=days[0],n=dayDiff(start,d);
-  if(n<0){const k=-n;return k===1?"1 sleep until Japan ✈️":`${k} sleeps until Japan ✈️`}
-  return `Day ${n+1} in Japan 🎌`;
+  if(n<0){const k=-n;return k===1?"1 sleep until Japan":`${k} sleeps until Japan`}
+  return `Day ${n+1} in Japan`;
 }
-const IDLE=["Free day! Wander somewhere 🍡","No plans yet. Ramen crawl? 🍜","Open day: arcade time? 🕹️","Nothing booked. Get lost in a side street 🏮","Free! Maybe a temple at sunrise ⛩️","Blank page. Record digging? 💿"];
+const IDLE=["Free day! Wander somewhere","No plans yet. Ramen crawl?","Open day: arcade time?","Nothing booked. Get lost in a side street","Free! Maybe a temple at sunrise","Blank page. Record digging?"];
 const idleFor=d=>IDLE[(+d.replace(/-/g,""))%IDLE.length];
 
 let calDay=null,calScroll=null;
@@ -467,7 +455,7 @@ function gridHTML(days,compact){
   if(compact)o+=`<div class="cg-head"><div></div>${days.map(d=>`<button class="cg-dh${d===today?" today":""}${d===calSel()?" sel":""}" data-cal-day="${d}"><span>${fmtShort(d,{weekday:"narrow"})}</span><b>${dObj(d).getUTCDate()}</b></button>`).join("")}</div>`;
   if(!compact&&!evsOn(days[0]).length)o+=`<div class="idle">${esc(idleFor(days[0]))}<small>Tap any time below to plan something</small></div>`;
   const allDay=days.map(d=>evsOn(d).filter(e=>!e.time));
-  if(allDay.some(a=>a.length))o+=`<div class="cg-all"><div class="cg-lbl">all day</div>${allDay.map(a=>`<div class="cg-allc">${a.map(e=>`<button class="sticker" data-ev-open="${esc(e.id)}" style="--c:${evColor(e)};color:${textOn(evColor(e))}">${evSticker(e)} ${compact?"":esc(e.title)}</button>`).join("")}</div>`).join("")}</div>`;
+  if(allDay.some(a=>a.length))o+=`<div class="cg-all"><div class="cg-lbl">all day</div>${allDay.map(a=>`<div class="cg-allc">${a.map(e=>`<button class="sticker" data-ev-open="${esc(e.id)}" style="--c:${evColor(e)};color:${textOn(evColor(e))}">${esc(e.title)}</button>`).join("")}</div>`).join("")}</div>`;
   o+=`<div class="cg-scroll"><div class="cg-body" style="height:${(h1-h0)*H}px"><div class="cg-hours">`;
   for(let h=h0;h<h1;h++)o+=`<div style="top:${(h-h0)*H}px">${h===12?"noon":fmtTime(String(h).padStart(2,"0")+":00")}</div>`;
   o+=`</div>`;
@@ -475,7 +463,7 @@ function gridHTML(days,compact){
     o+=`<div class="cg-col${d===today?" today":""}" data-cal-slot="${d}">`;
     layout(evsOn(d)).forEach(g=>{const e=g.ev,c=evColor(e),top=(g.s/60-h0)*H,ht=Math.max((g.en-g.s)/60*H-3,compact?22:28),L=evLoc(e);
       o+=`<button class="blk" data-ev-open="${esc(e.id)}" style="top:${top}px;height:${ht}px;left:calc(${g.col}*100%/${g.n} + 2px);width:calc(100%/${g.n} - 4px);--c:${c};color:${textOn(c)}">
-        <span class="bs">${evSticker(e)}</span>${compact&&g.n>1?"":`<span class="bt">${esc(e.title)}</span>`}${compact?"":`<span class="bm">${esc(fmtTime(e.time))}${e.end?"–"+esc(fmtTime(e.end)):""}${L?" · "+esc(L.name):""}</span>`}</button>`});
+        <span class="bt">${esc(e.title)}</span>${compact?"":`<span class="bm">${esc(fmtTime(e.time))}${e.end?"–"+esc(fmtTime(e.end)):""}${L?" · "+esc(L.name):""}</span>`}</button>`});
     if(d===today){const m=nowMinJP();if(m>=h0*60&&m<=h1*60)o+=`<div class="now" style="top:${(m/60-h0)*H}px"><i></i></div>`}
     o+=`</div>`});
   return o+`</div></div></div>`;
@@ -494,7 +482,7 @@ function listHTML(){
   let day="",o=`<div class="agenda">`;
   list.forEach(ev=>{if(ev.date!==day){if(day)o+=`</div>`;day=ev.date;o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}" id="ld-${ev.date}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
     const L=evLoc(ev),c=evColor(ev);
-    o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evs">${evSticker(ev)}</span><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end)):""):"All day"}${L?" · "+esc(L.name):""}</small></span></button>`});
+    o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end)):""):"All day"}${L?" · "+esc(L.name):""}</small></span></button>`});
   return o+`</div></div>`;
 }
 function calHTML(mode){
@@ -531,7 +519,7 @@ function openEvDetail(id){
   const ev=events.find(e=>e.id===id);if(!ev)return;closeEv();
   const L=evLoc(ev),mine=ev.byId===ME,c=evColor(ev);
   const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",ev.title);
-  el.innerHTML=`<div class="sheet-in evd" style="--c:${c}"><div class="row"><span class="bigst">${evSticker(ev)}</span><h2 style="flex:1">${esc(ev.title)}</h2><button class="x" data-evf="close" aria-label="Close">×</button></div>
+  el.innerHTML=`<div class="sheet-in evd" style="--c:${c}"><div class="row"><h2 style="flex:1">${esc(ev.title)}</h2><button class="x" data-evf="close" aria-label="Close">×</button></div>
     <p class="when">${esc(fmtDay(ev.date))} · ${ev.time?esc(fmtTime(ev.time))+(ev.end?" – "+esc(fmtTime(ev.end)):""):"All day"}</p>
     ${L?`<p>📍 <a class="nlink" href="${L.link}" target="_blank" rel="noopener">${esc(L.name)}</a></p>`:""}${ev.d?`<p>${esc(ev.d)}</p>`:""}
     <div class="who">➕ Added by ${mine?"you":esc(ev.by||"someone")}</div>
@@ -561,7 +549,6 @@ function openEv(pre){
   const title=v.title||(pre.place&&findPlace(pre.place)?findPlace(pre.place).p.n:"");
   el.innerHTML=`<div class="sheet-in"><div class="row"><h2 style="flex:1">${ex?"Edit plan":"New plan"}</h2><button class="x" data-evf="close" aria-label="Close">×</button></div>
   <label for="ev-title">What's the plan?</label><input id="ev-title" maxlength="100" placeholder="e.g. Ramen in Shibuya" value="${esc(title)}">
-  <label>Sticker</label><div class="stk" role="radiogroup" aria-label="Sticker">${STICKERS.map(s=>`<button type="button" role="radio" data-stk="${s}" aria-checked="false">${s}</button>`).join("")}</div>
   <div class="g3"><div><label for="ev-date">Day</label><input id="ev-date" type="date" value="${esc(day)}"></div>
   <div><label for="ev-time">Starts</label><input id="ev-time" type="time" value="${esc(v.time||"")}"></div>
   <div><label for="ev-end">Ends</label><input id="ev-end" type="time" value="${esc(v.end||"")}"></div></div>
@@ -571,14 +558,9 @@ function openEv(pre){
   <div class="acts"><button class="btn go" id="ev-save" data-evf="save">${ex?"Save changes":"Add for everyone"}</button></div>
   <p id="ev-err" class="err"></p></div>`;
   document.body.appendChild(el);document.body.style.overflow="hidden";
-  EV={el,id:ex&&ex.id,stk:ex&&ex.e||"",loc:custom?{lat:ex.lat,lng:ex.lng,ln:ex.ln||"",a:ex.a||"",link:ex.link||""}:null};
-  const paint=()=>{const cur=EV.stk||guessSticker(el.querySelector("#ev-title").value,el.querySelector("#ev-place").value);
-    el.querySelectorAll("[data-stk]").forEach(b=>{b.setAttribute("aria-checked",b.dataset.stk===cur);b.classList.toggle("auto",!EV.stk&&b.dataset.stk===cur)})};
-  if(!STICKERS.includes(EV.stk||guessSticker(title,v.place))){const s=EV.stk||guessSticker(title,v.place);el.querySelector(".stk").insertAdjacentHTML("afterbegin",`<button type="button" role="radio" data-stk="${s}" aria-checked="false">${s}</button>`)}
-  paint();
-  el.addEventListener("click",e=>{if(e.target===el){closeEv();return}const s=e.target.closest("[data-stk]");if(s){EV.stk=s.dataset.stk;paint();return}const b=e.target.closest("[data-evf]");if(b)evAction(b.dataset.evf)});
-  el.addEventListener("input",e=>{if(e.target.id==="ev-title")paint()});
-  el.addEventListener("change",e=>{if(e.target.id==="ev-place"){el.querySelector("#ev-other").hidden=e.target.value!=="__other";paint()}});
+  EV={el,id:ex&&ex.id,e:ex&&ex.e||"",loc:custom?{lat:ex.lat,lng:ex.lng,ln:ex.ln||"",a:ex.a||"",link:ex.link||""}:null};
+  el.addEventListener("click",e=>{if(e.target===el){closeEv();return}const b=e.target.closest("[data-evf]");if(b)evAction(b.dataset.evf)});
+  el.addEventListener("change",e=>{if(e.target.id==="ev-place"){el.querySelector("#ev-other").hidden=e.target.value!=="__other"}});
   el.addEventListener("keydown",e=>{if(e.key==="Escape")closeEv()});
   el.querySelector("#ev-title").focus();
 }
@@ -605,7 +587,7 @@ async function evAction(a){
     if(sel&&sel!=="__other"){const f=findPlace(sel);if(f){ev.place=sel;ev.ln=f.p.n.slice(0,100);ev.city=f.k;ev.lat=f.p.lat;ev.lng=f.p.lng}}
     else if(sel==="__other"){if(!EV.loc){err.textContent="Tap Find to locate the place, or choose No location.";return}
       Object.assign(ev,{lat:EV.loc.lat,lng:EV.loc.lng,ln:(EV.loc.ln||"").slice(0,100),a:(EV.loc.a||"").slice(0,200),link:(EV.loc.link||"").slice(0,500),city:nearestCity(EV.loc)||"other"})}
-    ev.e=EV.stk||guessSticker(ev.title,ev.place);
+    if(EV.e)ev.e=EV.e;   // keep an old sticker field as is (no longer shown)
     const id=EV.id;
     if(id){const old=events.find(e=>e.id===id);ev.by=old?old.by:ev.by;ev.byId=old?old.byId:ev.byId;
       if(old&&old.created)ev.created=old.created;
