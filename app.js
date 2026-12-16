@@ -46,12 +46,35 @@ kyoto:{
   {n:"Pokémon Center Kyoto",c:"pokemon",lat:35.0034167,lng:135.7583839,a:"SUINA Muromachi 2F, 78 Kankobokocho, Shimogyo Ward",h:"10am–8pm daily",d:"Kyoto-themed store with a Pikachu in kimono mascot and local-only goods. Near Shijo Station, about 10 minutes' walk west of Kawaramachi."},
   {n:"Kyoto International Manga Museum",c:"museum",lat:35.0118576,lng:135.7594192,a:"452 Kinbukicho, Nakagyo Ward",h:"10am–5pm, closed Wednesdays · closed Dec 26–Jan 6",d:"Shelves of manga you can pull out and read, in several languages, plus an exhibit on manga history. Closed over New Year, so plan around that."},
   {n:"Demachiza",c:"movies",lat:35.0302152,lng:135.7690268,a:"133 Miyoshicho, Kamigyo Ward (Demachi Masugata arcade)",h:"Check schedule",d:"Small independent cinema with a café and bookshop. It sometimes runs anime retrospectives. Tickets at the door. Films are in Japanese."},
-  {n:"MOVIX Kyoto",c:"movies",lat:35.0082553,lng:135.7677166,a:"400 Sakuranocho, Nakagyo Ward (Shinkyogoku arcade)",h:"Check schedule",d:"Main cinema near the Kawaramachi shops, with the current anime releases and bilingual ticket machines."}
+  {n:"MOVIX Kyoto",c:"movies",lat:35.0082553,lng:135.7677166,a:"400 Sakuranocho, Nakagyo Ward (Shinkyogoku arcade)",h:"Check schedule",d:"Main cinema near the Kawaramachi shops, with the current anime releases and bilingual ticket machines."},
+  {n:"Fushimi Inari Taisha",c:"shrine",lat:34.967076,lng:135.772543,a:"68 Fukakusa Yabunouchicho, Fushimi Ward (JR Inari Station)",h:"Open 24 hours · free",d:"Group plan, Sat 1/16. The famous tunnels of red torii gates up Mt. Inari. The full loop to the summit takes 2–3 hours; the gates thin out after the Yotsutsuji viewpoint, about 45 minutes up."},
+  {n:"Wabiya Korekido",c:"food",lat:35.002016,lng:135.774782,a:"570-231 Gionmachi Minamigawa, Hanamikoji-dori, Higashiyama Ward",h:"11:30am–2pm, 5–10pm · may close Sundays, check first",d:"Group plan, Sat 1/16 lunch. Known for oyakodon (chicken and egg rice bowl) at lunch and yakitori at dinner. Book ahead for dinner."},
+  {n:"Yasaka Shrine & Maruyama Park",c:"shrine",lat:35.003603,lng:135.778261,a:"625 Gionmachi Kitagawa, Higashiyama Ward",h:"Open 24 hours · free",d:"Group plan, Sat 1/16. Gion's big shrine at the east end of Shijo-dori, lit with lanterns at night. Maruyama Park is right behind it."},
+  {n:"Ninenzaka & Sannenzaka",c:"sight",lat:34.998,lng:135.78095,a:"Kiyomizu 2–3 chome, Higashiyama Ward",h:"Streets always open · shops about 9am–5pm",d:"Group plan, Sat 1/16. Stone-paved slopes of old wooden shops and tea houses leading up to Kiyomizu-dera. Busiest late morning; quieter early or near closing."},
+  {n:"Kiyomizu-dera",c:"shrine",lat:34.994856,lng:135.785046,a:"1-294 Kiyomizu, Higashiyama Ward",h:"6am–6pm · ¥500",d:"Group plan, Sat 1/16. Hillside temple with the huge wooden stage looking over Kyoto. Drink from the Otowa waterfall streams below the main hall."},
+  {n:"Hanamikoji (Gion)",c:"sight",lat:35.00305,lng:135.7752,a:"Hanamikoji-dori, Gion, Higashiyama Ward",h:"Street always open · best at dusk",d:"Group plan, Sat 1/16 at dusk. Gion's main lane of old teahouses, where you may spot geiko and maiko. Don't take photos of them up close or block their way; private side alleys are off-limits."},
+  {n:"Agotsuyu Shabushabu Yamafuku Honten",c:"food",lat:35.007584,lng:135.770722,a:"187 Zaimokucho, Nakagyo Ward",h:"5pm–midnight · closed some days, book ahead",d:"Group plan, Sat 1/16 dinner. Shabu-shabu cooked in a dashi broth made from flying fish (ago). Reservations accepted. A separate branch is on Pontocho, so check you have the main one."},
+  {n:"Kamo River & Pontocho",c:"bar",lat:35.004246,lng:135.771213,a:"Pontocho, Nakagyo Ward",h:"Always open · bars and restaurants mostly evenings",d:"Group plan, Sat 1/16 evening stroll. Narrow lantern-lit alley of bars and restaurants beside the Kamo River. Walk the riverbank between Shijo and Sanjo bridges."},
+  {x:"Osaka",n:"Expo '70 Park & Tower of the Sun",c:"sight",lat:34.809513,lng:135.532397,a:"1-1 Senri Banpaku Koen, Suita, Osaka",h:"9:30am–5pm, closed Wednesdays · inside the tower needs advance booking",d:"Group plan, Sun 1/17. Big park from the 1970 World Expo with Taro Okamoto's giant Tower of the Sun. About 2 hours from Kyoto; the Osaka Monorail stops right by it."},
+  {x:"Osaka",n:"PEANUTS Cafe Osaka",c:"cafe",lat:34.805168,lng:135.535483,a:"LaLaport EXPOCITY 1F, 2-1 Senri Banpaku Koen, Suita, Osaka",h:"11am–9pm (to 10pm weekends)",d:"Group plan, Sun 1/17 lunch. Snoopy-themed café with character pancakes, burgers and café-only merch. Across from Expo '70 Park."},
+  {x:"Osaka",n:"Osaka Castle",c:"museum",lat:34.687183,lng:135.525396,a:"1-1 Osakajo, Chuo Ward, Osaka",h:"9am–5pm (last entry 4:30) · park always open",d:"Group plan, Sun 1/17. The castle tower is a museum of the castle's history with a viewing deck on top. Surrounded by a big park and moats."},
+  {x:"Osaka",n:"Dotonbori & Glico sign",c:"sight",lat:34.668926,lng:135.501055,a:"Dotonbori 1, Chuo Ward, Osaka",h:"Always open · best after dark",d:"Group plan, Sun 1/17. Osaka's neon canal strip with the Glico running man, giant food signs and street food: takoyaki, okonomiyaki, kushikatsu."},
+  {x:"Osaka",n:"Amerikamura (American Village)",c:"clothing",lat:34.672085,lng:135.497947,a:"Nishi-Shinsaibashi 2, Chuo Ward, Osaka",h:"Shops about 11am–8pm",d:"Group plan, Sun 1/17. Youth-culture district of vintage clothing, streetwear and record shops around Triangle Park."},
+  {x:"Osaka",n:"Hozenji Yokocho & Hozen-ji",c:"shrine",lat:34.667965,lng:135.503318,a:"1-2-16 Namba, Chuo Ward, Osaka",h:"Temple open 24 hours",d:"Group plan, Sun 1/17. Stone-paved lanes of small restaurants around a tiny temple whose moss-covered Fudo Myoo statue people splash with water for luck."},
+  {x:"Osaka",n:"Shinsaibashi-suji",c:"shop",lat:34.673347,lng:135.501367,a:"Shinsaibashisuji 1–2, Chuo Ward, Osaka",h:"Shops about 10am–9pm",d:"Group plan, Sun 1/17 shopping and dessert. Long covered shopping street running north from Dotonbori."},
+  {x:"Nara",n:"Nara Park",c:"nature",lat:34.682901,lng:135.854598,a:"Zoshicho, Nara",h:"Always open · deer crackers about ¥200",d:"Group plan, Mon 1/18. Over a thousand free-roaming deer. Buy shika senbei crackers from the stalls; bow and some deer bow back. They nip if you tease them."},
+  {x:"Nara",n:"Todai-ji (Great Buddha Hall)",c:"shrine",lat:34.689001,lng:135.839859,a:"406-1 Zoshicho, Nara",h:"8am–5pm (Nov–Mar) · ¥800",d:"Group plan, Mon 1/18. One of the world's largest wooden buildings, housing a 15 m bronze Buddha. Squeeze through the hole in the pillar behind it for luck."},
+  {x:"Nara",n:"Higashimuki Shopping Street",c:"food",lat:34.68308,lng:135.828733,a:"Higashimuki Nakamachi, Nara (by Kintetsu-Nara Station)",h:"Shops about 10am–8pm",d:"Group plan, Mon 1/18 lunch. Covered arcade of restaurants and snack shops between Kintetsu-Nara Station and the park."},
+  {x:"Nara",n:"Nigatsu-do",c:"sight",lat:34.689275,lng:135.844268,a:"406-1 Zoshicho, Nara (Todai-ji grounds)",h:"Open 24 hours · free",d:"Group plan, Mon 1/18. Hillside hall in Todai-ji's grounds with a wooden balcony looking out over Nara. A short uphill walk from the Great Buddha Hall."},
+  {x:"Nara",n:"Kasuga Taisha",c:"shrine",lat:34.680506,lng:135.846075,a:"160 Kasuganocho, Nara",h:"About 6:30am–5:30pm · outer grounds free",d:"Group plan, Mon 1/18. Vermilion shrine famous for its 3,000 stone and bronze lanterns. Walk the lantern-lined forest path up from the park."},
+  {x:"Nara",n:"Kofuku-ji & Sarusawa Pond",c:"shrine",lat:34.682974,lng:135.831865,a:"48 Noboriojicho, Nara",h:"Grounds always open · museum 9am–5pm",d:"Group plan, Mon 1/18. Old temple complex near the station. The five-storey pagoda is under scaffolding for repairs. Sarusawa Pond below gives the classic view."},
+  {x:"Nara",n:"Naramachi",c:"shop",lat:34.6775,lng:135.8312,a:"Naramachi, Nara",h:"Shops about 10am–5pm",d:"Group plan, Mon 1/18. Old merchant quarter of wooden townhouses, craft shops and cafés. For mochi, Nakatanidou on Sanjo-dori pounds it at high speed out front."}
   ],
   tips:[
    ["Walk it","Most Kyoto stops on the list sit around Shijo-Kawaramachi and Teramachi, all within a short walk of each other."],
    ["One building, two stops","Nintendo KYOTO (7F) and Mandarake (4F) share the Takashimaya T8 building."],
-   ["Go early for temples","Shops open late, so mornings are best for sights like Kiyomizu-dera before crowds."]
+   ["Go early for temples","Shops open late, so mornings are best for sights like Kiyomizu-dera before crowds."],
+   ["Day trips","Osaka and Nara stops are on the Kyoto map, marked as day trips. The map opens on Kyoto itself; tap ⤢ to see everything, or pick an area in the list's Show menu. Directions to them use trains."]
   ]
 }};
 
@@ -97,7 +120,7 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const km=(a,b)=>{const r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))};
 // Directions start from wherever the phone is (Google Maps uses the current location when no origin is given).
-const dir=(p,m)=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${m}`;
+const dir=(p,m)=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${p.x?"transit":m}`;
 const rid=n=>{const a="abcdefghijkmnpqrstuvwxyz23456789",b=crypto.getRandomValues(new Uint8Array(n));return[...b].map(x=>a[x%a.length]).join("")};
 
 /* ---------- personal + shared state ---------- */
@@ -116,7 +139,8 @@ const hotelFor=k=>(tripData&&tripData.hotels&&tripData.hotels[k])||ls.get("jgh-h
 const origin=k=>{const h=hotelFor(k);return h?{...h,label:"your stay"}:{...D[k].center,label:D[k].center.n}};
 const tms=x=>x&&x.toMillis?x.toMillis():Date.now();
 const placesOf=k=>D[k].places.concat(added.filter(p=>p.city===k).sort((a,b)=>tms(a.created)-tms(b.created)));
-const pass=(p,f)=>f==="all"||(f==="fav"?favBy(p).length>0:p.c===f);
+const pass=(p,f)=>f==="all"||(f==="fav"?favBy(p).length>0:f.startsWith("area:")?(p.x||"")===f.slice(5):p.c===f);
+const tripTag=p=>p.x?`<span class="tag dt">${esc(p.x)} day trip</span>`:"";
 
 function saveMine(){
   ls.set("jgh-fav",myFav);ls.set("jgh-seen",mySeen);
@@ -186,11 +210,13 @@ function initMap(key,list,keepView){
   let view=null;if(LM){if(keepView&&LMkey===key)view={c:LM.getCenter(),z:LM.getZoom()};LM.remove();LM=null}
   LM=L.map(el,{zoomSnap:0.5,tap:true,attributionControl:false});LMkey=key;miniCredit(LM);
   addBase(LM);
-  const h=hotelFor(key),pts=[];
-  if(h){L.marker([h.lat,h.lng],{icon:hotelIcon(),title:"Your stay",zIndexOffset:-100}).addTo(LM);pts.push([h.lat,h.lng])}
-  list.forEach(p=>{L.marker([p.lat,p.lng],{icon:pinIcon(p,p._i),title:p.n,keyboard:true}).on("click",()=>showCard(p._i)).addTo(LM);pts.push([p.lat,p.lng])});
-  const fit=()=>{if(pts.length>1)LM.fitBounds(pts,{padding:[30,30],maxZoom:16});else if(pts.length)LM.setView(pts[0],15);else LM.setView([D[key].center.lat,D[key].center.lng],13)};
-  if(view)LM.setView(view.c,view.z,{animate:false});else fit();
+  const h=hotelFor(key),pts=[],near=[];
+  if(h){L.marker([h.lat,h.lng],{icon:hotelIcon(),title:"Your stay",zIndexOffset:-100}).addTo(LM);pts.push([h.lat,h.lng]);near.push([h.lat,h.lng])}
+  list.forEach(p=>{L.marker([p.lat,p.lng],{icon:pinIcon(p,p._i),title:p.n,keyboard:true}).on("click",()=>showCard(p._i)).addTo(LM);pts.push([p.lat,p.lng]);if(!p.x)near.push([p.lat,p.lng])});
+  // Day-trip pins (Osaka, Nara) are far out: open on the city's own pins, and let ⤢ show everything.
+  const fitTo=a=>{if(a.length>1)LM.fitBounds(a,{padding:[30,30],maxZoom:16});else if(a.length)LM.setView(a[0],15);else LM.setView([D[key].center.lat,D[key].center.lng],13)};
+  const fit=()=>fitTo(pts);
+  if(view)LM.setView(view.c,view.z,{animate:false});else fitTo(near.length>1&&near.length<pts.length?near:pts);
   const Fit=L.Control.extend({onAdd(){const d=L.DomUtil.create("div","leaflet-bar");d.innerHTML=`<a href="#" role="button" class="mfit" title="Show all pins" aria-label="Show all pins">⤢</a>`;
     L.DomEvent.on(d.firstChild,"click",e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);fit()});return d}});
   new Fit({position:"topright"}).addTo(LM);
@@ -199,7 +225,7 @@ function initMap(key,list,keepView){
 function showCard(i){
   const c=D[curKey],p=placesOf(curKey)[i],m=document.getElementById("mcard");if(!m)return;
   const o=origin(curKey);
-  m.innerHTML=`<div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div><b><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></b><div class="meta">${catTag(p.c)} · ${km(o,p).toFixed(1)} km from ${esc(o.label)}${p.h?" · "+esc(p.h):""}</div>${whoLine(p)}</div>${starBtn(p,"sm")}<button class="x" aria-label="Close">×</button></div><div class="acts"><a class="btn go" href="${dir(p,c.mode)}" target="_blank" rel="noopener">Directions</a><button class="btn alt" data-more="${i}">Details</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button></div>`;
+  m.innerHTML=`<div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div><b><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></b><div class="meta">${catTag(p.c)}${p.x?" · "+esc(p.x)+" day trip":""} · ${km(o,p).toFixed(1)} km from ${esc(o.label)}${p.h?" · "+esc(p.h):""}</div>${whoLine(p)}</div>${starBtn(p,"sm")}<button class="x" aria-label="Close">×</button></div><div class="acts"><a class="btn go" href="${dir(p,c.mode)}" target="_blank" rel="noopener">Directions</a><button class="btn alt" data-more="${i}">Details</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button></div>`;
   m.hidden=false;m.dataset.i=i;
   m.querySelector(".x").onclick=hideCard;m.querySelector("[data-more]").onclick=()=>jump(i);
 }
@@ -210,16 +236,18 @@ function placesHTML(key){
   const list=placesOf(key),o0=origin(key),mode=D[key].mode;
   const filt=ls.get("jgh-f-"+key,"all");
   const vis=list.map((p,i)=>({p,i})).filter(x=>pass(x.p,filt));
+  const areas=[...new Set(list.map(p=>p.x).filter(Boolean))];
   const n=c=>list.filter(p=>p.c===c).length,cats=Object.keys(CAT),has=cats.filter(n),none=cats.filter(c=>!n(c));
   const opt=(v,t)=>`<option value="${v}"${filt===v?" selected":""}>${esc(t)}</option>`;
   let o=`<div class="filterbar"><label class="sr" for="filt-${key}">Show</label><select class="filt" id="filt-${key}" data-filt="${key}">`
     +opt("all",`All places (${list.length})`)+opt("fav",`★ Favorites (${list.filter(p=>favBy(p).length).length})`)
+    +(areas.length?`<optgroup label="Areas">${opt("area:",`${D[key].name} city (${list.filter(p=>!p.x).length})`)}${areas.map(a=>opt("area:"+a,`${a} day trip (${list.filter(p=>p.x===a).length})`)).join("")}</optgroup>`:"")
     +`<optgroup label="Types">${has.map(c=>opt(c,`${catName(c)} (${n(c)})`)).join("")}</optgroup>`
     +(none.length?`<optgroup label="Nothing yet">${none.map(c=>opt(c,catName(c)+" (0)")).join("")}</optgroup>`:"")
     +`</select><button class="btn go" data-add="${key}">＋ Add</button></div>`;
   o+=`<div class="cards">`+vis.map(({p,i})=>{
     const sn=!!mySeen[pk(p)];
-    return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${catTag(p.c)}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
+    return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${catTag(p.c)}</span>${tripTag(p)}<span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
     ${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div>
     <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
   return o;
