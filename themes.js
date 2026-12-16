@@ -1,0 +1,35 @@
+// Color themes. Loaded in <head> so the saved theme applies before anything draws.
+window.THEMES = {
+  auto:     { name: "Classic", note: "Follows your phone's light / dark setting", scheme: "auto",
+              preview: ["#fffaf2", "#1d2a52", "#ffc23d", "#e2412c", "#1f9e8f"] },
+  light:    { name: "Classic light", scheme: "light", v: { bg: "#fffaf2", ink: "#1d2a52", soft: "#5a6386", card: "#ffffff", line: "#e6dfd2" } },
+  dark:     { name: "Classic dark", scheme: "dark", v: { bg: "#141a33", ink: "#f3efe6", soft: "#aab1cf", card: "#1e2647", line: "#2f3961" } },
+  sakura:   { name: "Sakura", scheme: "light", v: { bg: "#fff5f7", ink: "#4a2333", soft: "#8a5d6e", card: "#ffffff", line: "#f3d6df", red: "#d9486f", ind: "#4a2333", sun: "#ffd1dc", teal: "#5e9c73",
+              home: "#4a2333", tokyo: "#f6a5bb", "tokyo-ink": "#4a2333", kyoto: "#d9486f", "kyoto-ink": "#ffffff", other: "#8fbf9f", "other-ink": "#23402e" } },
+  matcha:   { name: "Matcha", scheme: "light", v: { bg: "#f6f4ea", ink: "#24341f", soft: "#5f6b55", card: "#fffdf6", line: "#dfe3cf", red: "#4f7d31", ind: "#24341f", sun: "#d9c27a", teal: "#6f8f3f",
+              home: "#2f4a2a", tokyo: "#a8c686", "tokyo-ink": "#24341f", kyoto: "#4f7d31", "kyoto-ink": "#ffffff", other: "#c9a66b", "other-ink": "#24341f" } },
+  sumi:     { name: "Sumi ink", scheme: "light", v: { bg: "#fafafa", ink: "#111111", soft: "#555555", card: "#ffffff", line: "#e2e2e2", red: "#c8102e", ind: "#111111", sun: "#f1e7d0", teal: "#2f6f62",
+              home: "#111111", tokyo: "#111111", "tokyo-ink": "#ffffff", kyoto: "#c8102e", "kyoto-ink": "#ffffff", other: "#444444", "other-ink": "#ffffff" } },
+  neon:     { name: "Neon Tokyo", scheme: "dark", v: { bg: "#0d0b1a", ink: "#f4f0ff", soft: "#a99fc9", card: "#1a1530", line: "#2e2650", red: "#e0287a", ind: "#0d0b1a", sun: "#00e5ff", teal: "#3ddc84",
+              home: "#0d0b1a", tokyo: "#00e5ff", "tokyo-ink": "#0d0b1a", kyoto: "#e0287a", "kyoto-ink": "#ffffff", other: "#7cff6b", "other-ink": "#0d0b1a" } },
+  night:    { name: "Night train", scheme: "dark", v: { bg: "#0f1720", ink: "#e6edf3", soft: "#8fa3b5", card: "#18232f", line: "#2a3846", red: "#d9622b", ind: "#0f1720", sun: "#f2cc60", teal: "#3fb9a5",
+              home: "#0f1720", tokyo: "#f2cc60", "tokyo-ink": "#0f1720", kyoto: "#f0883e", "kyoto-ink": "#0f1720", other: "#3fb9a5", "other-ink": "#0f1720" } },
+  pixel:    { name: "Pocket pixel", scheme: "light", v: { bg: "#c4cfa1", ink: "#1f2b14", soft: "#4a5a32", card: "#d6dfb6", line: "#9aaa72", red: "#3e5a1e", ind: "#1f2b14", sun: "#8b9c5a", teal: "#556b2f",
+              home: "#1f2b14", tokyo: "#8b9c5a", "tokyo-ink": "#1f2b14", kyoto: "#3e5a1e", "kyoto-ink": "#e8efcf", other: "#556b2f", "other-ink": "#e8efcf" } }
+};
+(function () {
+  var KEYS = ["bg", "ink", "soft", "card", "line", "red", "ind", "sun", "teal", "home", "tokyo", "tokyo-ink", "kyoto", "kyoto-ink", "other", "other-ink"];
+  var mq = window.matchMedia("(prefers-color-scheme: dark)");
+  window.themeId = function () { var t; try { t = JSON.parse(localStorage.getItem("jgh-theme")); } catch (e) {} return THEMES[t] ? t : "auto"; };
+  window.themeDark = function () { var s = THEMES[themeId()].scheme; return s === "auto" ? mq.matches : s === "dark"; };
+  window.applyTheme = function (id) {
+    if (!THEMES[id]) id = "auto";
+    var t = THEMES[id], r = document.documentElement, v = t.v || {};
+    KEYS.forEach(function (k) { if (v[k]) r.style.setProperty("--" + k, v[k]); else r.style.removeProperty("--" + k); });
+    r.style.colorScheme = t.scheme === "auto" ? "" : t.scheme;
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.content = v.home || v.ind || "#1d2a52";
+    try { localStorage.setItem("jgh-theme", JSON.stringify(id)); } catch (e) {}
+  };
+  applyTheme(themeId());
+})();

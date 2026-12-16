@@ -137,7 +137,7 @@ function styleFor(dark){
 }
 function addBase(map,live=()=>LM===map){
   if(!L.maplibreGL)return;
-  styleFor(DARK.matches).then(st=>{if(!live())return;L.maplibreGL({style:st,attribution:ATTR}).addTo(map)})
+  styleFor(themeDark()).then(st=>{if(!live())return;L.maplibreGL({style:st,attribution:ATTR}).addTo(map)})
     .catch(()=>{const el=document.getElementById("lmap");if(live())map.attributionControl.addAttribution("Street map unavailable offline")});
 }
 function initMap(key,list,keepView){
@@ -256,10 +256,13 @@ function setHotel(k,h){
 }
 
 const otherView={
-  tabs:[["yen","Yen"],["phrases","Phrases"],["trip","Trip"]],
+  tabs:[["yen","Yen"],["phrases","Phrases"],["trip","Trip"],["settings","Settings"]],
   render(t){
     if(t==="yen"){const r=ls.get("jgh-rate",150);return `<div class="conv"><div class="g"><div><label for="jpy">Yen ¥</label><input id="jpy" inputmode="decimal" value="5000"></div><div><label for="usd">Your currency</label><input id="usd" inputmode="decimal"></div></div><div class="rate"><label for="rate">¥ per 1 unit of your currency</label><input id="rate" inputmode="decimal" value="${r}"></div></div><p class="note">The default rate is a placeholder — set today's rate once and it's remembered on this device.</p><div class="sec"><h2>Quick prices</h2><ul class="list" id="quick"></ul></div>`}
     if(t==="trip")return tripHTML();
+    if(t==="settings"){const cur=themeId();return `<div class="sec" style="margin-top:0"><h2 style="margin-top:4px">Theme</h2><p class="note">Colors for this phone only.</p><div class="themes">${Object.entries(THEMES).map(([id,t])=>{
+      const v=t.v||{},pv=t.preview||[v.bg,v.home||v.ind||"#1d2a52",v.tokyo||"#ffc23d",v.kyoto||"#e2412c",v.other||"#1f9e8f"];
+      return `<button class="th" data-theme-id="${id}" aria-pressed="${id===cur}"><span class="sw">${pv.map(c=>`<i style="background:${c}"></i>`).join("")}</span><span><b>${esc(t.name)}</b>${t.note?`<small>${esc(t.note)}</small>`:""}</span></button>`}).join("")}</div></div>`}
     return `<div class="phr">${phrases.map(p=>`<div><div class="jp" lang="ja">${p[0]}</div><div class="ro">${p[1]}</div><div class="meta">${p[2]}</div></div>`).join("")}</div><p class="note">Tip: show the Japanese line on your screen to staff.</p><div class="sec"><h2>Emergency</h2><div class="sos"><div><b>110</b> Police</div><div><b>119</b> Ambulance / fire</div></div></div>`;
   },
   after(t){if(t==="yen")conv()}
@@ -383,8 +386,7 @@ let cur=null,curKey=null,curTab=null;
 function show(key){
   if(!key||!(key==="tokyo"||key==="kyoto"||key==="other")){home.style.display="";view.style.display="none";cur=null;if(LM){LM.remove();LM=null}return}
   curKey=key;cur=key==="other"?otherView:cityView(key);
-  const col=key==="tokyo"?["#ffc23d","#1d2a52"]:key==="kyoto"?["#e2412c","#fff"]:["#1f9e8f","#fff"];
-  top.style.background=col[0];top.style.color=col[1];
+  top.style.background=`var(--${key})`;top.style.color=`var(--${key}-ink)`;
   document.getElementById("vtitle").textContent=key==="other"?"Other":D[key].name;
   home.style.display="none";view.style.display="block";
   curTab=ls.get("jgh-tab-"+key,cur.tabs[0][0]);if(!cur.tabs.some(t=>t[0]===curTab))curTab=cur.tabs[0][0];
@@ -419,6 +421,7 @@ document.getElementById("view").addEventListener("click",e=>{
   if(!panel.contains(e.target))return;
   const f=e.target.closest("[data-f]");if(f){ls.set("jgh-f-"+curKey,f.dataset.f);draw(true);return}
   const s=e.target.closest("[data-seen]");if(s){const n=s.dataset.seen;if(mySeen[n])delete mySeen[n];else mySeen[n]=true;saveMine();draw(true);return}
+  const th=e.target.closest("[data-theme-id]");if(th){applyTheme(th.dataset.themeId);draw();return}
   const ad=e.target.closest("[data-add]");if(ad){openAdd(ad.dataset.add);return}
   const un=e.target.closest("[data-unadd]");if(un){if(confirm("Remove this place for everyone?"))TripSync.removePlace(trip.code,un.dataset.unadd).catch(er=>alert("Couldn't remove it: "+er.message));return}
   const ac=e.target.closest("[data-act]");if(ac){tripAction(ac.dataset.act);return}
@@ -447,7 +450,7 @@ const route=()=>{
 };
 window.addEventListener("hashchange",route);
 addEventListener("online",redraw);addEventListener("offline",redraw);
-DARK.addEventListener&&DARK.addEventListener("change",()=>{if(curTab==="map")draw(true)});
+DARK.addEventListener&&DARK.addEventListener("change",()=>{if(curTab==="map"&&THEMES[themeId()].scheme==="auto")draw(true)});
 connect();route();
 // Android "Share to Japan trip" (Web Share Target): open the add form with what was shared.
 {const q=new URLSearchParams(location.search),t=[q.get("title"),q.get("text"),q.get("url")].filter(Boolean).join("\n");
