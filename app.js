@@ -117,13 +117,29 @@ function pinIcon(p,i){
 }
 const hotelIcon=()=>L.divIcon({className:"lpin",iconSize:[32,32],iconAnchor:[16,16],
   html:`<svg width="32" height="32" viewBox="-16 -16 32 32"><rect x="-14" y="-14" width="28" height="28" rx="8" fill="#1d2a52" stroke="#fff" stroke-width="3"/><path d="M-8 6V-2L0 -9L8 -2V6Z" fill="#ffc23d"/></svg>`});
+// Street map: OpenFreeMap vector tiles (free, no key), labels in English with the Japanese below.
+const ATTR='<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+const STYLES={};
+function englishLabels(st){
+  const en=["coalesce",["get","name:en"],["get","name_en"],["get","name:latin"],["get","name"]];
+  st.layers.forEach(l=>{const t=l.layout&&l.layout["text-field"];if(!t||!JSON.stringify(t).includes("name"))return;
+    l.layout["text-field"]=["case",["has","name:nonlatin"],["concat",en,"\n",["get","name:nonlatin"]],en]});
+  return st;
+}
+function styleFor(dark){
+  const k=dark?"dark":"liberty";
+  return STYLES[k]||(STYLES[k]=fetch("https://tiles.openfreemap.org/styles/"+k).then(r=>r.json()).then(englishLabels).catch(e=>{delete STYLES[k];throw e}));
+}
+function addBase(map){
+  if(!L.maplibreGL)return;
+  styleFor(DARK.matches).then(st=>{if(LM!==map)return;L.maplibreGL({style:st,attribution:ATTR}).addTo(map)})
+    .catch(()=>{const el=document.getElementById("lmap");if(el&&LM===map)map.attributionControl.addAttribution("Street map unavailable offline")});
+}
 function initMap(key,list,keepView){
   const el=document.getElementById("lmap");if(!el||!window.L)return;
   let view=null;if(LM){if(keepView&&LMkey===key)view={c:LM.getCenter(),z:LM.getZoom()};LM.remove();LM=null}
   LM=L.map(el,{zoomSnap:0.5,tap:true});LMkey=key;
-  const style=DARK.matches?"dark_all":"rastertiles/voyager";
-  L.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`,{subdomains:"abcd",maxZoom:20,crossOrigin:"anonymous",
-    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(LM);
+  addBase(LM);
   const h=hotelFor(key),pts=[];
   if(h){L.marker([h.lat,h.lng],{icon:hotelIcon(),title:"Your stay",zIndexOffset:-100}).addTo(LM);pts.push([h.lat,h.lng])}
   list.forEach(p=>{L.marker([p.lat,p.lng],{icon:pinIcon(p,p._i),title:p.n,keyboard:true}).on("click",()=>showCard(p._i)).addTo(LM);pts.push([p.lat,p.lng])});

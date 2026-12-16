@@ -1,6 +1,6 @@
 // Offline support: keeps the app itself, and map tiles you've already looked at, on the phone.
-const V = "v1";
-const SHELL = ["./", "index.html", "app.js", "sync.js", "firebase-config.js", "vendor/leaflet.js", "vendor/leaflet.css",
+const V = "v2";
+const SHELL = ["./", "index.html", "app.js", "sync.js", "firebase-config.js", "vendor/leaflet.js", "vendor/leaflet.css", "vendor/maplibre-gl.js", "vendor/maplibre-gl.css", "vendor/leaflet-maplibre-gl.js",
   "tokyo.jpg", "kyoto.jpg", "other.jpg", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 const TILE_MAX = 3000;
 
@@ -21,9 +21,15 @@ self.addEventListener("fetch", e => {
   const r = e.request;
   if (r.method !== "GET") return;
   const u = new URL(r.url);
-  // Map tiles: from the phone if we have them, otherwise download and keep.
-  if (u.hostname.endsWith("basemaps.cartocdn.com")) {
+  // Street map (OpenFreeMap). Styles and the tile index: network first, so map updates arrive.
+  // Tiles, fonts and icons: from the phone if we have them, otherwise download and keep.
+  if (u.hostname === "tiles.openfreemap.org") {
+    const fresh = u.pathname.startsWith("/styles/") || /^\/planet\/?$/.test(u.pathname);
     e.respondWith(caches.open("tiles").then(async c => {
+      if (fresh) {
+        try { const res = await fetch(r); if (res.ok) c.put(r, res.clone()); return res; }
+        catch (err) { const hit = await c.match(r); if (hit) return hit; throw err; }
+      }
       const hit = await c.match(r);
       if (hit) return hit;
       const res = await fetch(r);
