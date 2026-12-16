@@ -399,45 +399,153 @@ async function apAction(a){
 
 /* ---------- shared calendar ---------- */
 const todayJP=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo"}).format(new Date());
-const fmtDay=d=>new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"});
-const fmtTime=t=>{if(!t)return"";const[h,m]=t.split(":").map(Number);return`${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}`};
+const nowMinJP=()=>{const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tokyo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date()).split(":");return +p[0]*60+ +p[1]};
+const dObj=d=>new Date(d+"T12:00:00Z");
+const addDays=(d,n)=>new Date(dObj(d).getTime()+n*864e5).toISOString().slice(0,10);
+const dayDiff=(a,b)=>Math.round((dObj(b)-dObj(a))/864e5);
+const fmtDay=d=>dObj(d).toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric",timeZone:"UTC"});
+const fmtShort=(d,o)=>dObj(d).toLocaleDateString("en-US",{...o,timeZone:"UTC"});
+const fmtTime=t=>{if(!t)return"";const[h,m]=t.split(":").map(Number);return`${(h%12)||12}${m?":"+String(m).padStart(2,"0"):""}${h<12?"am":"pm"}`};
+const toMin=t=>{const[h,m]=t.split(":").map(Number);return h*60+m};
 const CITY_NAME={tokyo:"Tokyo",kyoto:"Kyoto",other:"Elsewhere"};
 function findPlace(ref){for(const k of ["tokyo","kyoto"]){const l=placesOf(k),i=l.findIndex(p=>pk(p)===ref);if(i>=0)return{k,i,p:l[i]}}return null}
 function evLoc(ev){
   const f=ev.place?findPlace(ev.place):null;
-  if(f)return{name:f.p.n,lat:f.p.lat,lng:f.p.lng,link:look(f.p),k:f.k,i:f.i};
+  if(f)return{name:f.p.n,lat:f.p.lat,lng:f.p.lng,link:look(f.p),k:f.k,i:f.i,c:f.p.c};
   if(ev.lat!=null)return{name:ev.ln||ev.a||"Location",lat:ev.lat,lng:ev.lng,link:ev.link||`https://www.google.com/maps/search/?api=1&query=${ev.lat},${ev.lng}`};
   return null;
+}
+
+// Stickers: picked by the person, or guessed from the title / the place's type.
+const STICKERS=["🍜","🍣","🍡","🍵","☕","🍻","🎮","🕹️","💿","🎤","🎬","⛩️","🏯","🗼","🌸","🦌","♨️","🛍️","👕","📚","✨","🚄","✈️","🏨","🎌","🎁"];
+const CAT_EMOJI={games:"🎮",vinyl:"💿",anime:"✨",pokemon:"⚡",gundam:"🤖",digimon:"🦖",electronics:"🔌",arcade:"🕹️",books:"📚",movies:"🎬",museum:"🏛️",shrine:"⛩️",sight:"🗼",nature:"🌳",onsen:"♨️",food:"🍜",cafe:"☕",bar:"🍻",clothing:"👕",shop:"🛍️",other:"📍"};
+const WORD_EMOJI=[[/ramen|noodle|udon|soba\b/i,"🍜"],[/sushi|sashimi/i,"🍣"],[/dango|sweets?\b|dessert|mochi/i,"🍡"],[/matcha|tea ceremony/i,"🍵"],[/coffee|caf[eé]|breakfast|brunch/i,"☕"],[/\b(beer|bars?|izakaya|drinks|sake|pub)\b/i,"🍻"],[/dinner|lunch|\beat\b|food|yakitori|tonkatsu/i,"🍱"],
+  [/karaoke/i,"🎤"],[/arcade/i,"🕹️"],[/\bgames?\b|retro/i,"🎮"],[/record|vinyl/i,"💿"],[/movie|cinema|\bfilm/i,"🎬"],[/shrine|temple|-dera\b|-ji\b|jinja|inari/i,"⛩️"],[/castle/i,"🏯"],[/\btower\b|\bview/i,"🗼"],[/\bdeer\b|\bnara\b/i,"🦌"],[/onsen|\bbaths?\b|sento/i,"♨️"],
+  [/\bshop|\bmall\b|market/i,"🛍️"],[/manga|\bbooks?\b/i,"📚"],[/\btrain|shinkansen|travel to|bullet/i,"🚄"],[/flight|\bfly\b|airport|\bplane/i,"✈️"],[/hotel|check.?in|check.?out/i,"🏨"],[/museum|ghibli/i,"🏛️"],[/pok[eé]mon/i,"⚡"],[/gundam/i,"🤖"],[/gift|souvenir/i,"🎁"],[/\bpark\b|garden|\bwalk|\bhike/i,"🌳"]];
+function guessSticker(title,placeRef){
+  for(const[r,e] of WORD_EMOJI)if(r.test(title||""))return e;
+  const f=placeRef&&findPlace(placeRef);if(f)return CAT_EMOJI[f.p.c]||"📍";
+  return "🎌";
+}
+const FUN=["#ff6b8b","#ff9f43","#2ec4b6","#4d96ff","#9b5de5","#f15bb5","#00a6c7","#e2412c","#3bb273","#ff7a59"];
+function evColor(ev){const L=evLoc(ev);if(L&&L.c&&CC[L.c])return CC[L.c];let h=0;for(const ch of ev.title||"")h=(h*31+ch.charCodeAt(0))>>>0;return FUN[h%FUN.length]}
+const evSticker=ev=>ev.e||guessSticker(ev.title,ev.place);
+
+// Trip countdown / day number, from the first planned day.
+function tripDayLabel(d){
+  const days=events.map(e=>e.date).sort();if(!days.length)return"";
+  const start=days[0],n=dayDiff(start,d);
+  if(n<0){const k=-n;return k===1?"1 sleep until Japan ✈️":`${k} sleeps until Japan ✈️`}
+  return `Day ${n+1} in Japan 🎌`;
+}
+const IDLE=["Free day! Wander somewhere 🍡","No plans yet. Ramen crawl? 🍜","Open day: arcade time? 🕹️","Nothing booked. Get lost in a side street 🏮","Free! Maybe a temple at sunrise ⛩️","Blank page. Record digging? 💿"];
+const idleFor=d=>IDLE[(+d.replace(/-/g,""))%IDLE.length];
+
+let calDay=null,calScroll=null;
+const calSel=()=>calDay||(calDay=ls.get("jgh-cal-day",null)||todayJP());
+const setCalDay=d=>{calDay=d;ls.set("jgh-cal-day",d)};
+const weekStart=d=>addDays(d,-dObj(d).getUTCDay());   // weeks start on Sunday
+const evsOn=d=>events.filter(e=>e.date===d);
+
+// Lays out timed events like Google Calendar: overlapping ones share the width.
+function layout(list){
+  const t=list.filter(e=>e.time).map(e=>{const s=toMin(e.time);let en=e.end?toMin(e.end):s+60;if(en<=s)en=s+60;return{ev:e,s,en}}).sort((a,b)=>a.s-b.s||b.en-a.en);
+  let group=[],end=-1;const out=[];
+  const flush=()=>{const cols=[];group.forEach(g=>{let c=cols.findIndex(x=>x<=g.s);if(c<0){c=cols.length;cols.push(0)}cols[c]=g.en;g.col=c});group.forEach(g=>{g.n=cols.length;out.push(g)});group=[]};
+  t.forEach(g=>{if(g.s>=end&&group.length)flush();group.push(g);end=Math.max(end,g.en)});
+  if(group.length)flush();return out;
+}
+function hourRange(list){
+  let a=7,b=23;list.forEach(e=>{if(!e.time)return;const s=Math.floor(toMin(e.time)/60);let en=e.end?Math.ceil(toMin(e.end)/60):s+1;if(en<=s)en=s+1;a=Math.min(a,s);b=Math.max(b,Math.min(24,en))});
+  return[a,b];
+}
+const textOn=hex=>{const c=parseInt(hex.slice(1),16),r=c>>16,g=(c>>8)&255,b=c&255;return(r*299+g*587+b*114)/1000>170?"#1d2a52":"#fff"};
+
+function gridHTML(days,compact){
+  const all=days.flatMap(evsOn),[h0,h1]=hourRange(all),H=compact?46:60,today=todayJP();
+  let o=`<div class="cg${compact?" wk":""}" style="--H:${H}px;--n:${days.length}" data-h0="${h0}">`;
+  if(compact)o+=`<div class="cg-head"><div></div>${days.map(d=>`<button class="cg-dh${d===today?" today":""}${d===calSel()?" sel":""}" data-cal-day="${d}"><span>${fmtShort(d,{weekday:"narrow"})}</span><b>${dObj(d).getUTCDate()}</b></button>`).join("")}</div>`;
+  if(!compact&&!evsOn(days[0]).length)o+=`<div class="idle">${esc(idleFor(days[0]))}<small>Tap any time below to plan something</small></div>`;
+  const allDay=days.map(d=>evsOn(d).filter(e=>!e.time));
+  if(allDay.some(a=>a.length))o+=`<div class="cg-all"><div class="cg-lbl">all day</div>${allDay.map(a=>`<div class="cg-allc">${a.map(e=>`<button class="sticker" data-ev-open="${esc(e.id)}" style="--c:${evColor(e)};color:${textOn(evColor(e))}">${evSticker(e)} ${compact?"":esc(e.title)}</button>`).join("")}</div>`).join("")}</div>`;
+  o+=`<div class="cg-scroll"><div class="cg-body" style="height:${(h1-h0)*H}px"><div class="cg-hours">`;
+  for(let h=h0;h<h1;h++)o+=`<div style="top:${(h-h0)*H}px">${h===12?"noon":fmtTime(String(h).padStart(2,"0")+":00")}</div>`;
+  o+=`</div>`;
+  days.forEach(d=>{
+    o+=`<div class="cg-col${d===today?" today":""}" data-cal-slot="${d}">`;
+    layout(evsOn(d)).forEach(g=>{const e=g.ev,c=evColor(e),top=(g.s/60-h0)*H,ht=Math.max((g.en-g.s)/60*H-3,compact?22:28),L=evLoc(e);
+      o+=`<button class="blk" data-ev-open="${esc(e.id)}" style="top:${top}px;height:${ht}px;left:calc(${g.col}*100%/${g.n} + 2px);width:calc(100%/${g.n} - 4px);--c:${c};color:${textOn(c)}">
+        <span class="bs">${evSticker(e)}</span>${compact&&g.n>1?"":`<span class="bt">${esc(e.title)}</span>`}${compact?"":`<span class="bm">${esc(fmtTime(e.time))}${e.end?"–"+esc(fmtTime(e.end)):""}${L?" · "+esc(L.name):""}</span>`}</button>`});
+    if(d===today){const m=nowMinJP();if(m>=h0*60&&m<=h1*60)o+=`<div class="now" style="top:${(m/60-h0)*H}px"><i></i></div>`}
+    o+=`</div>`});
+  return o+`</div></div></div>`;
+}
+function calNav(label,sub){return `<div class="cnav"><button class="cbtn" data-cal-step="-1" aria-label="Previous">‹</button><div class="ctitle"><b>${label}</b>${sub?`<small>${sub}</small>`:""}</div><button class="cbtn" data-cal-step="1" aria-label="Next">›</button></div>
+  <div class="cnav2"><button class="chipb" data-cal-today>Today</button><button class="btn go" data-ev-new="">＋ Add</button></div>`}
+function stripHTML(sel){
+  const t=todayJP(),start=addDays(sel,-3);let o=`<div class="strip">`;
+  for(let i=0;i<10;i++){const d=addDays(start,i),n=evsOn(d).length;
+    o+=`<button class="sday${d===sel?" sel":""}${d===t?" today":""}" data-cal-day="${d}"><span>${fmtShort(d,{weekday:"short"})}</span><b>${dObj(d).getUTCDate()}</b><i>${n?"•".repeat(Math.min(n,3)):"&nbsp;"}</i></button>`}
+  return o+`</div>`;
+}
+function listHTML(){
+  const today=todayJP(),list=[...events].sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||""));
+  if(!list.length)return `<div class="box"><p class="note">No plans yet. Tap ＋ Add, or ＋ Calendar on any place.</p></div>`;
+  let day="",o=`<div class="agenda">`;
+  list.forEach(ev=>{if(ev.date!==day){if(day)o+=`</div>`;day=ev.date;o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}" id="ld-${ev.date}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
+    const L=evLoc(ev),c=evColor(ev);
+    o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evs">${evSticker(ev)}</span><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end)):""):"All day"}${L?" · "+esc(L.name):""}</small></span></button>`});
+  return o+`</div></div>`;
 }
 function calHTML(mode){
   if(!SYNC||!trip)return `<div class="box"><h3>Shared calendar</h3><p class="note">Join the shared trip first (Other → Trip), so everyone sees the same plans.</p><div class="acts"><button class="btn go" data-ap="trip">Go to Trip</button></div></div>`;
   if(eventsOff)return `<div class="box"><h3>Shared calendar</h3><p class="note">The calendar needs a one-time update to the trip's Firebase rules. Ask whoever set up the trip.</p></div>`;
-  const today=todayJP();
-  const list=events.filter(e=>mode==="all"||e.date>=today)
-    .sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||"")||tms(a.created)-tms(b.created));
-  let o=`<div class="filterbar"><span class="note" style="flex:1">${mode==="all"?"Every day with plans":"From today on"} · Japan time</span><button class="btn go" data-ev-new="">＋ Add event</button></div>`;
-  if(!list.length)return o+`<div class="box"><p class="note">${events.length&&mode!=="all"?"Nothing coming up. Past plans are under All days.":"No plans yet. Tap ＋ Add event, or ＋ Calendar on any place."}</p></div>`;
-  let day="";
-  o+=`<div class="agenda">`;
-  list.forEach(ev=>{
-    if(ev.date!==day){if(day)o+=`</div>`;day=ev.date;o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
-    const L=evLoc(ev),mine=ev.byId===ME;
-    o+=`<article class="ev"><div class="evt">${ev.time?esc(fmtTime(ev.time))+(ev.end?`<small>– ${esc(fmtTime(ev.end))}</small>`:""):"All day"}</div><div class="evb">
-      <b>${esc(ev.title)}</b>${ev.city&&ev.city!=="other"?`<span class="tag">${CITY_NAME[ev.city]}</span>`:""}
-      ${L?`<div class="meta">📍 <a class="nlink" href="${L.link}" target="_blank" rel="noopener">${esc(L.name)}</a></div>`:""}
-      ${ev.d?`<p>${esc(ev.d)}</p>`:""}
-      <div class="who">➕ Added by ${mine?"you":esc(ev.by||"someone")}</div>
-      <div class="acts">${L?`<a class="btn go" href="${dir(L,"transit")}" target="_blank" rel="noopener">Directions</a>`:""}${L&&L.k?`<button class="btn alt" data-ev-show="${L.k}:${L.i}">On the map</button>`:""}${mine?`<button class="btn alt" data-ev-edit="${esc(ev.id)}">Edit</button><button class="btn alt" data-ev-del="${esc(ev.id)}">Remove</button>`:""}</div>
-    </div></article>`;
-  });
-  return o+`</div></div>`;
+  const sel=calSel();
+  if(mode==="week"){const ws=weekStart(sel),days=[...Array(7)].map((_,i)=>addDays(ws,i));
+    return calNav(`${fmtShort(ws,{month:"short",day:"numeric"})} – ${fmtShort(days[6],{month:days[6].slice(5,7)!==ws.slice(5,7)?"short":undefined,day:"numeric"})}`,tripDayLabel(sel))+gridHTML(days,true)}
+  if(mode==="list")return `<div class="cnav2"><span class="note" style="flex:1">Every plan · Japan time</span><button class="btn go" data-ev-new="">＋ Add</button></div>`+listHTML();
+  return calNav(fmtDay(sel),tripDayLabel(sel))+stripHTML(sel)+gridHTML([sel],false);
 }
 const calView={
-  tabs:[["upcoming","Upcoming"],["all","All days"]],
-  render(t){return calHTML(t)}
+  tabs:[["day","Day"],["week","Week"],["list","List"]],
+  render(t){return calHTML(t)},
+  after(t,keep){
+    const sc=panel.querySelector(".cg-scroll");
+    if(sc){sc.addEventListener("scroll",()=>{calScroll=sc.scrollTop},{passive:true});if(keep&&calScroll!=null){sc.scrollTop=calScroll}}
+    if(sc&&!keep){const h0=+panel.querySelector(".cg").dataset.h0,H=parseFloat(getComputedStyle(panel.querySelector(".cg")).getPropertyValue("--H")),
+      mins=evsOn(calSel()).filter(e=>e.time).map(e=>toMin(e.time)),first=calSel()===todayJP()?nowMinJP()-60:(mins.length?Math.min(...mins)-30:9*60);
+      sc.scrollTop=Math.max(0,(first/60-h0)*H)}
+    if(t==="list"&&!keep){const el=document.getElementById("ld-"+todayJP())||[...panel.querySelectorAll(".day:not(.past)")][0];el&&el.scrollIntoView({block:"start"})}
+    const st=panel.querySelector(".strip .sel");st&&st.scrollIntoView({inline:"center",block:"nearest"});
+  }
 };
+// Swipe left / right on the grid to change day or week.
+function initCalSwipe(){let sx=null,sy=null;
+ panel.addEventListener("touchstart",e=>{if(curKey!=="cal"||!e.target.closest(".cg"))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+ panel.addEventListener("touchend",e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;
+   if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.5)calStep(dx<0?1:-1)},{passive:true});}
+function calStep(n){setCalDay(addDays(calSel(),n*(curTab==="week"?7:1)));draw()}
 
-// Event form (add or edit). `pre` can carry {place} or an existing event.
+// Event details
+function openEvDetail(id){
+  const ev=events.find(e=>e.id===id);if(!ev)return;closeEv();
+  const L=evLoc(ev),mine=ev.byId===ME,c=evColor(ev);
+  const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",ev.title);
+  el.innerHTML=`<div class="sheet-in evd" style="--c:${c}"><div class="row"><span class="bigst">${evSticker(ev)}</span><h2 style="flex:1">${esc(ev.title)}</h2><button class="x" data-evf="close" aria-label="Close">×</button></div>
+    <p class="when">${esc(fmtDay(ev.date))} · ${ev.time?esc(fmtTime(ev.time))+(ev.end?" – "+esc(fmtTime(ev.end)):""):"All day"}</p>
+    ${L?`<p>📍 <a class="nlink" href="${L.link}" target="_blank" rel="noopener">${esc(L.name)}</a></p>`:""}${ev.d?`<p>${esc(ev.d)}</p>`:""}
+    <div class="who">➕ Added by ${mine?"you":esc(ev.by||"someone")}</div>
+    <div class="acts">${L?`<a class="btn go" href="${dir(L,"transit")}" target="_blank" rel="noopener">Directions</a>`:""}${L&&L.k?`<button class="btn alt" data-ev-show="${L.k}:${L.i}">On the map</button>`:""}${mine?`<button class="btn alt" data-ev-edit="${esc(ev.id)}">Edit</button><button class="btn alt" data-ev-del="${esc(ev.id)}">Remove</button>`:""}</div></div>`;
+  document.body.appendChild(el);document.body.style.overflow="hidden";EV={el,detail:true};
+  el.addEventListener("click",e=>{if(e.target===el){closeEv();return}
+    const b=e.target.closest("[data-evf=close]");if(b){closeEv();return}
+    const ed=e.target.closest("[data-ev-edit]");if(ed){openEv({id:ed.dataset.evEdit});return}
+    const dl=e.target.closest("[data-ev-del]");if(dl){if(confirm("Remove this event for everyone?")){TripSync.removeItem(trip.code,"events",dl.dataset.evDel).catch(er=>alert("Couldn't remove it: "+er.message));closeEv()}return}
+    const sh=e.target.closest("[data-ev-show]");if(sh){closeEv();const[k,i]=sh.dataset.evShow.split(":");ls.set("jgh-tab-"+k,"map");ls.set("jgh-f-"+k,"all");pendingCard=+i;location.hash=k}});
+  el.addEventListener("keydown",e=>{if(e.key==="Escape")closeEv()});
+}
+
+// Event form (add or edit). `pre` can carry {place}, {date,time} or an existing event's {id}.
 let EV=null;
 function closeEv(){if(!EV)return;EV.el.remove();EV=null;document.body.style.overflow=""}
 function placeOptions(sel){
@@ -449,9 +557,11 @@ function openEv(pre){
   const ex=pre.id?events.find(e=>e.id===pre.id):null,v=ex||pre;
   const custom=!!(ex&&!ex.place&&ex.lat!=null);
   const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",ex?"Edit event":"Add event");
-  const day=v.date||(()=>{const t=todayJP();const last=[...events].map(e=>e.date).filter(d=>d>=t).sort()[0];return last||t})();
-  el.innerHTML=`<div class="sheet-in"><div class="row"><h2 style="flex:1">${ex?"Edit event":"Add to calendar"}</h2><button class="x" data-evf="close" aria-label="Close">×</button></div>
-  <label for="ev-title">What</label><input id="ev-title" maxlength="100" placeholder="e.g. Ghibli Museum (tickets booked)" value="${esc(v.title||(pre.place&&findPlace(pre.place)?findPlace(pre.place).p.n:""))}">
+  const day=v.date||(curKey==="cal"?calSel():(()=>{const t=todayJP();const next=[...events].map(e=>e.date).filter(d=>d>=t).sort()[0];return next||t})());
+  const title=v.title||(pre.place&&findPlace(pre.place)?findPlace(pre.place).p.n:"");
+  el.innerHTML=`<div class="sheet-in"><div class="row"><h2 style="flex:1">${ex?"Edit plan":"New plan"}</h2><button class="x" data-evf="close" aria-label="Close">×</button></div>
+  <label for="ev-title">What's the plan?</label><input id="ev-title" maxlength="100" placeholder="e.g. Ramen in Shibuya" value="${esc(title)}">
+  <label>Sticker</label><div class="stk" role="radiogroup" aria-label="Sticker">${STICKERS.map(s=>`<button type="button" role="radio" data-stk="${s}" aria-checked="false">${s}</button>`).join("")}</div>
   <div class="g3"><div><label for="ev-date">Day</label><input id="ev-date" type="date" value="${esc(day)}"></div>
   <div><label for="ev-time">Starts</label><input id="ev-time" type="time" value="${esc(v.time||"")}"></div>
   <div><label for="ev-end">Ends</label><input id="ev-end" type="time" value="${esc(v.end||"")}"></div></div>
@@ -461,9 +571,14 @@ function openEv(pre){
   <div class="acts"><button class="btn go" id="ev-save" data-evf="save">${ex?"Save changes":"Add for everyone"}</button></div>
   <p id="ev-err" class="err"></p></div>`;
   document.body.appendChild(el);document.body.style.overflow="hidden";
-  EV={el,id:ex&&ex.id,loc:custom?{lat:ex.lat,lng:ex.lng,ln:ex.ln||"",a:ex.a||"",link:ex.link||""}:null};
-  el.addEventListener("click",e=>{if(e.target===el){closeEv();return}const b=e.target.closest("[data-evf]");if(b)evAction(b.dataset.evf)});
-  el.addEventListener("change",e=>{if(e.target.id==="ev-place")el.querySelector("#ev-other").hidden=e.target.value!=="__other"});
+  EV={el,id:ex&&ex.id,stk:ex&&ex.e||"",loc:custom?{lat:ex.lat,lng:ex.lng,ln:ex.ln||"",a:ex.a||"",link:ex.link||""}:null};
+  const paint=()=>{const cur=EV.stk||guessSticker(el.querySelector("#ev-title").value,el.querySelector("#ev-place").value);
+    el.querySelectorAll("[data-stk]").forEach(b=>{b.setAttribute("aria-checked",b.dataset.stk===cur);b.classList.toggle("auto",!EV.stk&&b.dataset.stk===cur)})};
+  if(!STICKERS.includes(EV.stk||guessSticker(title,v.place))){const s=EV.stk||guessSticker(title,v.place);el.querySelector(".stk").insertAdjacentHTML("afterbegin",`<button type="button" role="radio" data-stk="${s}" aria-checked="false">${s}</button>`)}
+  paint();
+  el.addEventListener("click",e=>{if(e.target===el){closeEv();return}const s=e.target.closest("[data-stk]");if(s){EV.stk=s.dataset.stk;paint();return}const b=e.target.closest("[data-evf]");if(b)evAction(b.dataset.evf)});
+  el.addEventListener("input",e=>{if(e.target.id==="ev-title")paint()});
+  el.addEventListener("change",e=>{if(e.target.id==="ev-place"){el.querySelector("#ev-other").hidden=e.target.value!=="__other";paint()}});
   el.addEventListener("keydown",e=>{if(e.key==="Escape")closeEv()});
   el.querySelector("#ev-title").focus();
 }
@@ -483,20 +598,21 @@ async function evAction(a){
     return}
   if(a==="save"){
     const title=$("ev-title").value.trim(),date=$("ev-date").value,time=$("ev-time").value,end=$("ev-end").value,sel=$("ev-place").value,err=$("ev-err");
-    if(!title){err.textContent="Add a title.";return}
+    if(!title){err.textContent="Give the plan a name.";return}
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){err.textContent="Pick a day.";return}
     if(end&&!time){err.textContent="Add a start time, or clear the end time.";return}
     const ev={date,time,end,title:title.slice(0,100),d:$("ev-note").value.trim().slice(0,500),place:"",ln:"",a:"",link:"",city:"other",by:trip.name,byId:ME};
     if(sel&&sel!=="__other"){const f=findPlace(sel);if(f){ev.place=sel;ev.ln=f.p.n.slice(0,100);ev.city=f.k;ev.lat=f.p.lat;ev.lng=f.p.lng}}
     else if(sel==="__other"){if(!EV.loc){err.textContent="Tap Find to locate the place, or choose No location.";return}
       Object.assign(ev,{lat:EV.loc.lat,lng:EV.loc.lng,ln:(EV.loc.ln||"").slice(0,100),a:(EV.loc.a||"").slice(0,200),link:(EV.loc.link||"").slice(0,500),city:nearestCity(EV.loc)||"other"})}
+    ev.e=EV.stk||guessSticker(ev.title,ev.place);
     const id=EV.id;
     if(id){const old=events.find(e=>e.id===id);ev.by=old?old.by:ev.by;ev.byId=old?old.byId:ev.byId;
       if(old&&old.created)ev.created=old.created;
       TripSync.setItem(trip.code,"events",id,ev).catch(e=>alert("Couldn't save: "+e.message));
-    }else TripSync.addItem(trip.code,"events",ev).catch(e=>alert("Couldn't add the event: "+e.message));
-    closeEv();
-    if(curKey!=="cal")location.hash="cal";else{curTab=date<todayJP()?"all":curTab;draw(true)}
+    }else TripSync.addItem(trip.code,"events",ev).catch(e=>alert("Couldn't add the plan: "+e.message));
+    closeEv();setCalDay(date);
+    if(curKey!=="cal")location.hash="cal";else draw(true);
     return}
 }
 
@@ -545,6 +661,12 @@ document.getElementById("view").addEventListener("click",e=>{
   const th=e.target.closest("[data-theme-id]");if(th){applyTheme(th.dataset.themeId);draw();return}
   const ce=e.target.closest("[data-cal]");if(ce){openEv({place:ce.dataset.cal});return}
   const en=e.target.closest("[data-ev-new]");if(en){openEv();return}
+  const eo=e.target.closest("[data-ev-open]");if(eo){openEvDetail(eo.dataset.evOpen);return}
+  const cs=e.target.closest("[data-cal-step]");if(cs){calStep(+cs.dataset.calStep);return}
+  if(e.target.closest("[data-cal-today]")){setCalDay(todayJP());draw();return}
+  const cd=e.target.closest("[data-cal-day]");if(cd){setCalDay(cd.dataset.calDay);if(curTab==="week"){curTab="day";ls.set("jgh-tab-cal","day")}draw();return}
+  const sl=e.target.closest("[data-cal-slot]");if(sl){const r=sl.getBoundingClientRect(),g=sl.closest(".cg"),H=parseFloat(getComputedStyle(g).getPropertyValue("--H")),
+    m=Math.floor(((e.clientY-r.top)/H+ +g.dataset.h0)*2)/2,h=Math.min(23,Math.floor(m)),mm=m%1?"30":"00";openEv({date:sl.dataset.calSlot,time:String(h).padStart(2,"0")+":"+mm});return}
   const ee=e.target.closest("[data-ev-edit]");if(ee){openEv({id:ee.dataset.evEdit});return}
   const ed=e.target.closest("[data-ev-del]");if(ed){if(confirm("Remove this event for everyone?"))TripSync.removeItem(trip.code,"events",ed.dataset.evDel).catch(er=>alert("Couldn't remove it: "+er.message));return}
   const es=e.target.closest("[data-ev-show]");if(es){const[k,i]=es.dataset.evShow.split(":");ls.set("jgh-tab-"+k,"map");ls.set("jgh-f-"+k,"all");pendingCard=+i;location.hash=k;return}
@@ -579,7 +701,8 @@ const route=()=>{
 window.addEventListener("hashchange",route);
 addEventListener("online",redraw);addEventListener("offline",redraw);
 DARK.addEventListener&&DARK.addEventListener("change",()=>{if(curTab==="map"&&THEMES[themeId()].scheme==="auto")draw(true)});
-connect();route();
+connect();route();initCalSwipe();
+setInterval(()=>{if(curKey==="cal"&&(curTab==="day"||curTab==="week")&&!document.hidden&&!EV)draw(true)},60000);
 // Android "Share to Japan trip" (Web Share Target): open the add form with what was shared.
 {const q=new URLSearchParams(location.search),t=[q.get("title"),q.get("text"),q.get("url")].filter(Boolean).join("\n");
  if(t){history.replaceState(null,"",location.pathname+location.hash);openAdd(curKey&&curKey!=="other"?curKey:"tokyo",t)}}

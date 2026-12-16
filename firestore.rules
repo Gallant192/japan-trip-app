@@ -40,7 +40,8 @@ service cloud.firestore {
       // Shared calendar. Anyone in the trip can add; the app offers Edit / Remove to the person who added it.
       match /events/{ev} {
         function okEvent(d) {
-          return d.keys().hasOnly(['date','time','end','title','city','place','ln','lat','lng','a','link','d','by','byId','created','updated'])
+          return d.keys().hasOnly(['date','time','end','title','e','city','place','ln','lat','lng','a','link','d','by','byId','created','updated'])
+            && (!('e' in d) || (d.e is string && d.e.size() <= 16))
             && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && d.time is string && d.time.matches('^([0-9]{2}:[0-9]{2})?$')
             && d.end is string && d.end.matches('^([0-9]{2}:[0-9]{2})?$')
