@@ -37,6 +37,28 @@ service cloud.firestore {
           && request.resource.data.byId is string && request.resource.data.byId.size() <= 20;
       }
 
+      // Shared calendar. Anyone in the trip can add; the app offers Edit / Remove to the person who added it.
+      match /events/{ev} {
+        function okEvent(d) {
+          return d.keys().hasOnly(['date','time','end','title','city','place','ln','lat','lng','a','link','d','by','byId','created','updated'])
+            && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && d.time is string && d.time.matches('^([0-9]{2}:[0-9]{2})?$')
+            && d.end is string && d.end.matches('^([0-9]{2}:[0-9]{2})?$')
+            && d.title is string && d.title.size() > 0 && d.title.size() <= 100
+            && d.city in ['tokyo','kyoto','other']
+            && d.place is string && d.place.size() <= 120
+            && d.ln is string && d.ln.size() <= 100
+            && (!('lat' in d) || d.lat is number) && (!('lng' in d) || d.lng is number)
+            && d.a is string && d.a.size() <= 200
+            && d.link is string && d.link.size() <= 500
+            && d.d is string && d.d.size() <= 500
+            && d.by is string && d.by.size() <= 24
+            && d.byId is string && d.byId.size() <= 20;
+        }
+        allow read, delete: if okCode(code) && exists(/databases/$(database)/documents/trips/$(code));
+        allow create, update: if okCode(code) && exists(/databases/$(database)/documents/trips/$(code)) && okEvent(request.resource.data);
+      }
+
       match /people/{person} {
         allow read: if okCode(code) && exists(/databases/$(database)/documents/trips/$(code));
         allow delete: if false;

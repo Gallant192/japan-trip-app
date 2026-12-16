@@ -77,7 +77,7 @@ const rid=n=>{const a="abcdefghijkmnpqrstuvwxyz23456789",b=crypto.getRandomValue
 const ME=ls.get("jgh-me",null)||rid(12);ls.set("jgh-me",ME);
 let myFav=ls.get("jgh-fav",{}),mySeen=ls.get("jgh-seen",{});
 let trip=ls.get("jgh-trip",null);          // {code,name} once joined
-let tripData=null,people=[],added=[],placesOff=false,syncState="",syncErr="";
+let tripData=null,people=[],added=[],placesOff=false,events=[],eventsOff=false,pendingCard=null,syncState="",syncErr="";
 let unsubs=[];
 const SYNC=!!(window.TripSync&&TripSync.init());
 
@@ -96,11 +96,12 @@ function saveMine(){
   if(trip&&SYNC)TripSync.savePerson(trip.code,ME,{name:trip.name,fav:Object.keys(myFav),seen:Object.keys(mySeen)}).catch(e=>{syncErr=e.message;redraw()});
 }
 function connect(){
-  unsubs.forEach(u=>u());unsubs=[];tripData=null;people=[];added=[];syncErr="";
+  unsubs.forEach(u=>u());unsubs=[];tripData=null;people=[];added=[];events=[];syncErr="";
   if(!trip||!SYNC)return;
   syncState="Connecting…";
   unsubs.push(TripSync.watchTrip(trip.code,d=>{tripData=d;syncState=d?"Synced":"Trip not found";redraw()},e=>{syncErr=e.message;redraw()}));
   unsubs.push(TripSync.watchPlaces(trip.code,l=>{added=l;placesOff=false;redraw()},e=>{added=[];placesOff=true;redraw()}));
+  unsubs.push(TripSync.watchItems(trip.code,"events",l=>{events=l;eventsOff=false;redraw()},e=>{events=[];eventsOff=true;redraw()}));
   unsubs.push(TripSync.watchPeople(trip.code,l=>{people=l;redraw()},e=>{syncErr=e.message;redraw()}));
   saveMine();
 }
@@ -169,7 +170,7 @@ function initMap(key,list,keepView){
 function showCard(i){
   const c=D[curKey],p=placesOf(curKey)[i],m=document.getElementById("mcard");if(!m)return;
   const o=origin(curKey);
-  m.innerHTML=`<div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div><b><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></b><div class="meta">${CAT[p.c]||"Other"} · ${km(o,p).toFixed(1)} km from ${esc(o.label)}${p.h?" · "+esc(p.h):""}</div>${whoLine(p)}</div>${starBtn(p,"sm")}<button class="x" aria-label="Close">×</button></div><div class="acts"><a class="btn go" href="${dir(p,c.mode)}" target="_blank" rel="noopener">Directions</a><button class="btn alt" data-more="${i}">Details</button></div>`;
+  m.innerHTML=`<div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div><b><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></b><div class="meta">${CAT[p.c]||"Other"} · ${km(o,p).toFixed(1)} km from ${esc(o.label)}${p.h?" · "+esc(p.h):""}</div>${whoLine(p)}</div>${starBtn(p,"sm")}<button class="x" aria-label="Close">×</button></div><div class="acts"><a class="btn go" href="${dir(p,c.mode)}" target="_blank" rel="noopener">Directions</a><button class="btn alt" data-more="${i}">Details</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button></div>`;
   m.hidden=false;m.dataset.i=i;
   m.querySelector(".x").onclick=hideCard;m.querySelector("[data-more]").onclick=()=>jump(i);
 }
@@ -191,7 +192,7 @@ function placesHTML(key){
     const sn=!!mySeen[pk(p)];
     return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${CAT[p.c]||"Other"}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
     ${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div>
-    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><a class="btn alt" href="${look(p)}" target="_blank" rel="noopener">☆ Save in Google Maps</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button>${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
+    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><a class="btn alt" href="${look(p)}" target="_blank" rel="noopener">☆ Save in Google Maps</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
   return o;
 }
 
@@ -395,15 +396,119 @@ async function apAction(a){
     return}
 }
 
+
+/* ---------- shared calendar ---------- */
+const todayJP=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo"}).format(new Date());
+const fmtDay=d=>new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"});
+const fmtTime=t=>{if(!t)return"";const[h,m]=t.split(":").map(Number);return`${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}`};
+const CITY_NAME={tokyo:"Tokyo",kyoto:"Kyoto",other:"Elsewhere"};
+function findPlace(ref){for(const k of ["tokyo","kyoto"]){const l=placesOf(k),i=l.findIndex(p=>pk(p)===ref);if(i>=0)return{k,i,p:l[i]}}return null}
+function evLoc(ev){
+  const f=ev.place?findPlace(ev.place):null;
+  if(f)return{name:f.p.n,lat:f.p.lat,lng:f.p.lng,link:look(f.p),k:f.k,i:f.i};
+  if(ev.lat!=null)return{name:ev.ln||ev.a||"Location",lat:ev.lat,lng:ev.lng,link:ev.link||`https://www.google.com/maps/search/?api=1&query=${ev.lat},${ev.lng}`};
+  return null;
+}
+function calHTML(mode){
+  if(!SYNC||!trip)return `<div class="box"><h3>Shared calendar</h3><p class="note">Join the shared trip first (Other → Trip), so everyone sees the same plans.</p><div class="acts"><button class="btn go" data-ap="trip">Go to Trip</button></div></div>`;
+  if(eventsOff)return `<div class="box"><h3>Shared calendar</h3><p class="note">The calendar needs a one-time update to the trip's Firebase rules. Ask whoever set up the trip.</p></div>`;
+  const today=todayJP();
+  const list=events.filter(e=>mode==="all"||e.date>=today)
+    .sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||"")||tms(a.created)-tms(b.created));
+  let o=`<div class="filterbar"><span class="note" style="flex:1">${mode==="all"?"Every day with plans":"From today on"} · Japan time</span><button class="btn go" data-ev-new="">＋ Add event</button></div>`;
+  if(!list.length)return o+`<div class="box"><p class="note">${events.length&&mode!=="all"?"Nothing coming up. Past plans are under All days.":"No plans yet. Tap ＋ Add event, or ＋ Calendar on any place."}</p></div>`;
+  let day="";
+  o+=`<div class="agenda">`;
+  list.forEach(ev=>{
+    if(ev.date!==day){if(day)o+=`</div>`;day=ev.date;o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
+    const L=evLoc(ev),mine=ev.byId===ME;
+    o+=`<article class="ev"><div class="evt">${ev.time?esc(fmtTime(ev.time))+(ev.end?`<small>– ${esc(fmtTime(ev.end))}</small>`:""):"All day"}</div><div class="evb">
+      <b>${esc(ev.title)}</b>${ev.city&&ev.city!=="other"?`<span class="tag">${CITY_NAME[ev.city]}</span>`:""}
+      ${L?`<div class="meta">📍 <a class="nlink" href="${L.link}" target="_blank" rel="noopener">${esc(L.name)}</a></div>`:""}
+      ${ev.d?`<p>${esc(ev.d)}</p>`:""}
+      <div class="who">➕ Added by ${mine?"you":esc(ev.by||"someone")}</div>
+      <div class="acts">${L?`<a class="btn go" href="${dir(L,"transit")}" target="_blank" rel="noopener">Directions</a>`:""}${L&&L.k?`<button class="btn alt" data-ev-show="${L.k}:${L.i}">On the map</button>`:""}${mine?`<button class="btn alt" data-ev-edit="${esc(ev.id)}">Edit</button><button class="btn alt" data-ev-del="${esc(ev.id)}">Remove</button>`:""}</div>
+    </div></article>`;
+  });
+  return o+`</div></div>`;
+}
+const calView={
+  tabs:[["upcoming","Upcoming"],["all","All days"]],
+  render(t){return calHTML(t)}
+};
+
+// Event form (add or edit). `pre` can carry {place} or an existing event.
+let EV=null;
+function closeEv(){if(!EV)return;EV.el.remove();EV=null;document.body.style.overflow=""}
+function placeOptions(sel){
+  return ["tokyo","kyoto"].map(k=>`<optgroup label="${D[k].name}">${placesOf(k).map((p,i)=>`<option value="${esc(pk(p))}"${pk(p)===sel?" selected":""}>${i+1}. ${esc(p.n)}</option>`).join("")}</optgroup>`).join("");
+}
+function openEv(pre){
+  if(!SYNC||!trip||eventsOff){location.hash="cal";return}
+  closeEv();pre=pre||{};
+  const ex=pre.id?events.find(e=>e.id===pre.id):null,v=ex||pre;
+  const custom=!!(ex&&!ex.place&&ex.lat!=null);
+  const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",ex?"Edit event":"Add event");
+  const day=v.date||(()=>{const t=todayJP();const last=[...events].map(e=>e.date).filter(d=>d>=t).sort()[0];return last||t})();
+  el.innerHTML=`<div class="sheet-in"><div class="row"><h2 style="flex:1">${ex?"Edit event":"Add to calendar"}</h2><button class="x" data-evf="close" aria-label="Close">×</button></div>
+  <label for="ev-title">What</label><input id="ev-title" maxlength="100" placeholder="e.g. Ghibli Museum (tickets booked)" value="${esc(v.title||(pre.place&&findPlace(pre.place)?findPlace(pre.place).p.n:""))}">
+  <div class="g3"><div><label for="ev-date">Day</label><input id="ev-date" type="date" value="${esc(day)}"></div>
+  <div><label for="ev-time">Starts</label><input id="ev-time" type="time" value="${esc(v.time||"")}"></div>
+  <div><label for="ev-end">Ends</label><input id="ev-end" type="time" value="${esc(v.end||"")}"></div></div>
+  <label for="ev-place">Where</label><select id="ev-place"><option value="">No location</option>${placeOptions(custom?"":(v.place||""))}<option value="__other"${custom?" selected":""}>Somewhere else…</option></select>
+  <div id="ev-other"${custom?"":" hidden"}><label for="ev-q">Paste a Maps link or type a place name</label><div class="filterbar" style="margin:0"><input id="ev-q" value="${esc(custom?(ex.ln||""):"")}"><button class="btn alt" data-evf="find">Find</button></div><p id="ev-msg" class="note">${custom?"📍 "+esc(ex.ln||ex.a||"Set"):""}</p></div>
+  <label for="ev-note">Note (optional)</label><input id="ev-note" maxlength="300" value="${esc(v.d||"")}" placeholder="Reservation number, who's going…">
+  <div class="acts"><button class="btn go" id="ev-save" data-evf="save">${ex?"Save changes":"Add for everyone"}</button></div>
+  <p id="ev-err" class="err"></p></div>`;
+  document.body.appendChild(el);document.body.style.overflow="hidden";
+  EV={el,id:ex&&ex.id,loc:custom?{lat:ex.lat,lng:ex.lng,ln:ex.ln||"",a:ex.a||"",link:ex.link||""}:null};
+  el.addEventListener("click",e=>{if(e.target===el){closeEv();return}const b=e.target.closest("[data-evf]");if(b)evAction(b.dataset.evf)});
+  el.addEventListener("change",e=>{if(e.target.id==="ev-place")el.querySelector("#ev-other").hidden=e.target.value!=="__other"});
+  el.addEventListener("keydown",e=>{if(e.key==="Escape")closeEv()});
+  el.querySelector("#ev-title").focus();
+}
+async function evAction(a){
+  const $=id=>EV&&EV.el.querySelector("#"+id);
+  if(a==="close")return closeEv();
+  if(a==="find"){
+    const s=parseShare($("ev-q").value),msg=$("ev-msg");
+    if(!$("ev-q").value.trim()){msg.textContent="Paste a link or type a name first.";return}
+    const cityGuess=cityOf(s.addr)||cityOf(s.name)||(curKey==="kyoto"?"kyoto":"tokyo");
+    if(s.loc){EV.loc={lat:s.loc.lat,lng:s.loc.lng,ln:s.name||"Pinned spot",a:s.addr,link:s.link};msg.textContent="📍 Found from the link"+(s.name?": "+s.name:"");return}
+    msg.textContent="Looking it up…";
+    try{const g=await geocode(s.name,s.addr,cityGuess);if(!EV)return;
+      if(g){EV.loc={lat:g.lat,lng:g.lng,ln:s.name||g.label.split(",")[0],a:s.addr||g.label.split(",").slice(0,3).join(","),link:s.link};msg.textContent="📍 "+(g.exact?"Found: ":"Closest match: ")+g.label.split(",").slice(0,3).join(",")}
+      else{EV.loc=null;msg.textContent="Couldn't find it. Try the full name, or add it as a place first (＋ Add on the city page)."}
+    }catch(e){msg.textContent="Couldn't search right now"+(navigator.onLine?"":" (you're offline)")+"."}
+    return}
+  if(a==="save"){
+    const title=$("ev-title").value.trim(),date=$("ev-date").value,time=$("ev-time").value,end=$("ev-end").value,sel=$("ev-place").value,err=$("ev-err");
+    if(!title){err.textContent="Add a title.";return}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){err.textContent="Pick a day.";return}
+    if(end&&!time){err.textContent="Add a start time, or clear the end time.";return}
+    const ev={date,time,end,title:title.slice(0,100),d:$("ev-note").value.trim().slice(0,500),place:"",ln:"",a:"",link:"",city:"other",by:trip.name,byId:ME};
+    if(sel&&sel!=="__other"){const f=findPlace(sel);if(f){ev.place=sel;ev.ln=f.p.n.slice(0,100);ev.city=f.k;ev.lat=f.p.lat;ev.lng=f.p.lng}}
+    else if(sel==="__other"){if(!EV.loc){err.textContent="Tap Find to locate the place, or choose No location.";return}
+      Object.assign(ev,{lat:EV.loc.lat,lng:EV.loc.lng,ln:(EV.loc.ln||"").slice(0,100),a:(EV.loc.a||"").slice(0,200),link:(EV.loc.link||"").slice(0,500),city:nearestCity(EV.loc)||"other"})}
+    const id=EV.id;
+    if(id){const old=events.find(e=>e.id===id);ev.by=old?old.by:ev.by;ev.byId=old?old.byId:ev.byId;
+      if(old&&old.created)ev.created=old.created;
+      TripSync.setItem(trip.code,"events",id,ev).catch(e=>alert("Couldn't save: "+e.message));
+    }else TripSync.addItem(trip.code,"events",ev).catch(e=>alert("Couldn't add the event: "+e.message));
+    closeEv();
+    if(curKey!=="cal")location.hash="cal";else{curTab=date<todayJP()?"all":curTab;draw(true)}
+    return}
+}
+
 /* ---------- shell ---------- */
 const view=document.getElementById("view"),home=document.getElementById("home"),tabsEl=document.getElementById("tabs"),panel=document.getElementById("panel"),top=document.getElementById("topbar");
 let cur=null,curKey=null,curTab=null;
 
 function show(key){
-  if(!key||!(key==="tokyo"||key==="kyoto"||key==="other")){home.style.display="";view.style.display="none";cur=null;if(LM){LM.remove();LM=null}return}
-  curKey=key;cur=key==="other"?otherView:cityView(key);
+  if(!key||!(key==="tokyo"||key==="kyoto"||key==="other"||key==="cal")){home.style.display="";view.style.display="none";cur=null;if(LM){LM.remove();LM=null}return}
+  curKey=key;cur=key==="other"?otherView:key==="cal"?calView:cityView(key);
   top.style.background=`var(--${key})`;top.style.color=`var(--${key}-ink)`;
-  document.getElementById("vtitle").textContent=key==="other"?"Other":D[key].name;
+  document.getElementById("vtitle").textContent=key==="other"?"Other":key==="cal"?"Calendar":D[key].name;
   home.style.display="none";view.style.display="block";
   curTab=ls.get("jgh-tab-"+key,cur.tabs[0][0]);if(!cur.tabs.some(t=>t[0]===curTab))curTab=cur.tabs[0][0];
   if(key==="other"&&pendingJoin)curTab="trip";
@@ -419,6 +524,7 @@ function draw(keep){
   [...tabsEl.children].forEach(b=>b.setAttribute("aria-selected",b.dataset.t===curTab));
   cur.after&&cur.after(curTab,keep);
   if(openCard!=null&&openCard!==undefined)showCard(+openCard);
+  if(pendingCard!=null&&curTab==="map"){const i=pendingCard;pendingCard=null;setTimeout(()=>{showCard(i);if(LM){const p=placesOf(curKey)[i];p&&LM.setView([p.lat,p.lng],16)}},300)}
 }
 function conv(){
   const j=document.getElementById("jpy"),u=document.getElementById("usd"),r=document.getElementById("rate"),q=document.getElementById("quick");
@@ -437,6 +543,12 @@ document.getElementById("view").addEventListener("click",e=>{
   if(!panel.contains(e.target))return;
   const s=e.target.closest("[data-seen]");if(s){const n=s.dataset.seen;if(mySeen[n])delete mySeen[n];else mySeen[n]=true;saveMine();draw(true);return}
   const th=e.target.closest("[data-theme-id]");if(th){applyTheme(th.dataset.themeId);draw();return}
+  const ce=e.target.closest("[data-cal]");if(ce){openEv({place:ce.dataset.cal});return}
+  const en=e.target.closest("[data-ev-new]");if(en){openEv();return}
+  const ee=e.target.closest("[data-ev-edit]");if(ee){openEv({id:ee.dataset.evEdit});return}
+  const ed=e.target.closest("[data-ev-del]");if(ed){if(confirm("Remove this event for everyone?"))TripSync.removeItem(trip.code,"events",ed.dataset.evDel).catch(er=>alert("Couldn't remove it: "+er.message));return}
+  const es=e.target.closest("[data-ev-show]");if(es){const[k,i]=es.dataset.evShow.split(":");ls.set("jgh-tab-"+k,"map");ls.set("jgh-f-"+k,"all");pendingCard=+i;location.hash=k;return}
+  const tp=e.target.closest("[data-ap=trip]");if(tp){apAction("trip");return}
   const ad=e.target.closest("[data-add]");if(ad){openAdd(ad.dataset.add);return}
   const un=e.target.closest("[data-unadd]");if(un){if(confirm("Remove this place for everyone?"))TripSync.removePlace(trip.code,un.dataset.unadd).catch(er=>alert("Couldn't remove it: "+er.message));return}
   const ac=e.target.closest("[data-act]");if(ac){tripAction(ac.dataset.act);return}
