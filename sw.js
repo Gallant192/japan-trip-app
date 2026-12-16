@@ -1,14 +1,15 @@
 // Offline support: keeps the app itself, and map tiles you've already looked at, on the phone.
-const V = "v2";
+const V = "v3";
 const SHELL = ["./", "index.html", "app.js", "sync.js", "firebase-config.js", "vendor/leaflet.js", "vendor/leaflet.css", "vendor/maplibre-gl.js", "vendor/maplibre-gl.css", "vendor/leaflet-maplibre-gl.js",
   "tokyo.jpg", "kyoto.jpg", "other.jpg", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 const TILE_MAX = 3000;
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open("shell-" + V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open("shell-" + V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("shell-") && k !== "shell-" + V).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith("shell-") && k !== "shell-" + V)).map(k => caches.delete(k))))
+    .then(() => Promise.all(["tiles"].map(k => caches.delete(k))))   // old CARTO map images
     .then(() => self.clients.claim()));
 });
 
@@ -25,7 +26,7 @@ self.addEventListener("fetch", e => {
   // Tiles, fonts and icons: from the phone if we have them, otherwise download and keep.
   if (u.hostname === "tiles.openfreemap.org") {
     const fresh = u.pathname.startsWith("/styles/") || /^\/planet\/?$/.test(u.pathname);
-    e.respondWith(caches.open("tiles").then(async c => {
+    e.respondWith(caches.open("map-1").then(async c => {
       if (fresh) {
         try { const res = await fetch(r); if (res.ok) c.put(r, res.clone()); return res; }
         catch (err) { const hit = await c.match(r); if (hit) return hit; throw err; }
@@ -45,7 +46,7 @@ self.addEventListener("fetch", e => {
   }
   // The app's own files: try the network first so updates arrive, fall back to the saved copy offline.
   if (u.origin === location.origin) {
-    e.respondWith(fetch(r).then(res => {
+    e.respondWith(fetch(r, { cache: "no-cache" }).then(res => {
       if (res.ok) { const cp = res.clone(); caches.open("shell-" + V).then(c => c.put(r, cp)); }
       return res;
     }).catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || caches.match("index.html"))));

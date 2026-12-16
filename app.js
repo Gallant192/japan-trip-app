@@ -332,5 +332,10 @@ addEventListener("online",redraw);addEventListener("offline",redraw);
 DARK.addEventListener&&DARK.addEventListener("change",()=>{if(curTab==="map")draw(true)});
 connect();route();
 
-if("serviceWorker" in navigator&&window.isSecureContext)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator&&window.isSecureContext){
+  // When a new version installs, reload once so it shows right away.
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
+}
 }
