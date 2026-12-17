@@ -258,8 +258,9 @@ function placesHTML(key){
     +`</select><button class="btn go" data-add="${key}">＋ Add</button></div>`;
   o+=`<div class="cards">`+vis.map(({p,i})=>{
     const sn=!!mySeen[pk(p)];
-    return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${catTag(p.c)}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
-    ${p.d||p.a||p.h?`<details class="more" data-more-k="${esc(pk(p))}"${openInfo.has(pk(p))?" open":""}><summary>About this place</summary>${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div></details>`:""}
+    const info=!!(p.d||p.a||p.h),op=info&&openInfo.has(pk(p));
+    return `<article class="card${info?" fold":""}${op?" open":""}" id="c-${key}-${i}"${info?` data-fold="${esc(pk(p))}"`:""}><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${catTag(p.c)}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div><div class="side">${starBtn(p)}${info?`<button class="chev" aria-expanded="${op}" aria-controls="i-${key}-${i}" aria-label="About ${esc(p.n)}"></button>`:""}</div></div>
+    ${info?`<div class="info" id="i-${key}-${i}"${op?"":" hidden"}>${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div></div>`:""}
     <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
   return o;
 }
@@ -749,13 +750,23 @@ panel.addEventListener("change",e=>{const f=e.target.closest("[data-filt]");if(f
 panel.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="tname"){const b=panel.querySelector("[data-act=create],[data-act=join]");b&&b.click()}});
 // Place descriptions start folded; remember which ones are open so live updates don't close them.
 const openInfo=new Set();
-document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details.more")){d.open?openInfo.add(d.dataset.moreK):openInfo.delete(d.dataset.moreK)}},true);
+function setFold(card,open){
+  const k=card.dataset.fold,i=card.querySelector(".info"),c=card.querySelector(".chev");if(!k||!i)return;
+  card.classList.toggle("open",open);i.hidden=!open;if(c)c.setAttribute("aria-expanded",open);open?openInfo.add(k):openInfo.delete(k);
+}
+// Tap anywhere on a place card (not on a link or button) to show or hide its description.
+document.addEventListener("click",e=>{
+  const card=e.target.closest(".card.fold");if(!card)return;
+  const ch=e.target.closest(".chev");
+  if(!ch&&(e.target.closest("a,button,input,select,textarea,label")||String(getSelection()).length))return;
+  setFold(card,!card.classList.contains("open"));
+});
 function jump(i){
   ls.set("jgh-f-"+curKey,"all");
   if(document.querySelector(".filt")?.value!=="all")draw(true);
   const el=document.getElementById(`c-${curKey}-${i}`);if(!el)return;
   document.querySelectorAll(".card.hl").forEach(x=>x.classList.remove("hl"));
-  const m=el.querySelector("details.more");if(m)m.open=true;
+  setFold(el,true);
   el.classList.add("hl");el.scrollIntoView({behavior:"smooth",block:"center"});
 }
 const route=()=>{
