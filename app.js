@@ -141,7 +141,12 @@ const CITIES=["tokyo","kyoto","osaka","nara"];
 const EVC=["tokyo","kyoto"]; // calendar events keep city tokyo/kyoto/other (Osaka and Nara events are "other")
 // Firestore rules accept these cities for places and events (osaka/nara once the pending rule update is published).
 const placesOf=k=>D[k].places.concat(added.filter(p=>p.city===k).sort((a,b)=>tms(a.created)-tms(b.created)));
-const pass=(p,f)=>f==="all"||(f==="fav"?favBy(p).length>0:p.c===f);
+// Place filter per city: any number of types (none = all types), optionally favorites only.
+const getF=k=>{const v=ls.get("jgh-f-"+k,null);if(v&&typeof v==="object")return{t:Array.isArray(v.t)?v.t:[],fav:!!v.fav};
+  return v==="fav"?{t:[],fav:true}:v&&v!=="all"&&CAT[v]?{t:[v],fav:false}:{t:[],fav:false}};
+const resetF=k=>ls.set("jgh-f-"+k,{t:[],fav:false});
+const pass=(p,f)=>(!f.fav||favBy(p).length>0)&&(!f.t.length||f.t.includes(p.c));
+let filtOpen=false;
 
 function saveMine(){
   ls.set("jgh-fav",myFav);ls.set("jgh-seen",mySeen);
@@ -233,35 +238,37 @@ function hideCard(){const m=document.getElementById("mcard");if(m){m.hidden=true
 /* ---------- lists ---------- */
 function placesHTML(key){
   const list=placesOf(key),o0=origin(key),mode=D[key].mode;
-  const filt=ls.get("jgh-f-"+key,"all");
+  const filt=getF(key);
   const vis=list.map((p,i)=>({p,i})).filter(x=>pass(x.p,filt));
   const n=c=>list.filter(p=>p.c===c).length,cats=Object.keys(CAT),has=cats.filter(n),none=cats.filter(c=>!n(c));
-  const opt=(v,t)=>`<option value="${v}"${filt===v?" selected":""}>${esc(t)}</option>`;
-  let o=`<div class="filterbar"><label class="sr" for="filt-${key}">Show</label><select class="filt" id="filt-${key}" data-filt="${key}">`
-    +opt("all",`All places (${list.length})`)+opt("fav",`★ Favorites (${list.filter(p=>favBy(p).length).length})`)
-    +`<optgroup label="Types">${has.map(c=>opt(c,`${catName(c)} (${n(c)})`)).join("")}</optgroup>`
-    +(none.length?`<optgroup label="Nothing yet">${none.map(c=>opt(c,catName(c)+" (0)")).join("")}</optgroup>`:"")
-    +`</select><button class="btn go" data-add="${key}">＋ Add</button></div>`;
+  const nf=list.filter(p=>favBy(p).length).length,on=filt.t.length||filt.fav;
+  const label=!on?`All places (${list.length})`:[filt.fav?"★ Favorites":"",filt.t.length===1?catName(filt.t[0]):filt.t.length?filt.t.length+" types":""].filter(Boolean).join(" · ")+` (${vis.length})`;
+  let o=`<div class="filterbar"><button class="filt" data-filtbtn aria-expanded="${filtOpen}" aria-controls="fp-${key}">${esc(label)}</button><button class="btn go" data-add="${key}">＋ Add</button></div>`
+    +`<div class="fpanel" id="fp-${key}"${filtOpen?"":" hidden"}><div class="fchips">`
+    +`<button class="fchip fav" data-ff="fav" aria-pressed="${filt.fav}">★ Favorites <small>${nf}</small></button>`
+    +has.map(c=>`<button class="fchip" data-ff="${c}" aria-pressed="${filt.t.includes(c)}">${catIcon(c)} ${esc(catName(c))} <small>${n(c)}</small></button>`).join("")
+    +`</div><div class="facts"><button class="lnk" data-ff="clear"${on?"":" disabled"}>Show all</button><button class="lnk" data-ff="done">Done</button></div></div>`;
   o+=`<div class="cards">`+vis.map(({p,i})=>{
     const sn=!!mySeen[pk(p)];
     const info=!!(p.d||p.a||p.h),op=info&&openInfo.has(pk(p));
     return `<article class="card${info?" fold":""}${op?" open":""}" id="c-${key}-${i}"${info?` data-fold="${esc(pk(p))}"`:""}><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${catTag(p.c)}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div><div class="side">${starBtn(p)}${info?`<button class="chev" aria-expanded="${op}" aria-controls="i-${key}-${i}" aria-label="About ${esc(p.n)}"></button>`:""}</div></div>
     ${info?`<div class="info" id="i-${key}-${i}"${op?"":" hidden"}>${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div></div>`:""}
-    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
+    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt.fav&&!list.some(p=>favBy(p).length)?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing matches these filters."}</p>`)+`</div>`;
   return o;
 }
 
 function cityView(key){
   const c=D[key];
   return {
-   tabs:[["map","Map"],["places","Places"],["know","Know before you go"]],
+   tabs:[["map","Map"],["places","Places"],["metro",key==="nara"?"Trains":"Subway map"],["know","Know before you go"]],
    render(t){
+     if(t==="metro")return transitHTML(key);
      if(t==="map")return `<div class="mapbox"><div id="lmap"></div><div class="mcard" id="mcard" hidden></div></div>${placesHTML(key)}`;
      if(t==="places")return placesHTML(key);
      const h=hotelFor(key);
      return `<div class="sec"><h2>${esc(c.name)} tips</h2><ul class="list">${c.tips.map(x=>`<li><b>${esc(x[0])}</b>${esc(x[1])}</li>`).join("")}</ul><h2>Your stay</h2><ul class="list"><li>${h?`<b>${esc(h.a||"Your stay")}</b><a class="btn go" style="margin-top:8px" href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=${c.mode}" target="_blank" rel="noopener">Directions back to your stay</a>`:`<b>Not set yet</b>Add it under Other → Trip to see distances from your stay and a way back.`}</li></ul></div>`;
    },
-   after(t,keep){if(t==="map"){const f=ls.get("jgh-f-"+key,"all");initMap(key,placesOf(key).map((p,i)=>({...p,_i:i})).filter(p=>pass(p,f)),keep)}}
+   after(t,keep){if(t==="metro")initTransit(key);if(t==="map"){const f=getF(key);initMap(key,placesOf(key).map((p,i)=>({...p,_i:i})).filter(p=>pass(p,f)),keep)}}
   };
 }
 
@@ -328,8 +335,9 @@ function setHotel(k,h){
 }
 
 const otherView={
-  tabs:[["yen","Yen"],["phrases","Phrases"],["trip","Trip"],["settings","Settings"]],
+  tabs:[["yen","Yen"],["phrases","Phrases"],["shinkansen","Shinkansen"],["trip","Trip"],["settings","Settings"]],
   render(t){
+    if(t==="shinkansen")return transitHTML("shinkansen");
     if(t==="yen"){const r=ls.get("jgh-rate",150);return `<div class="conv"><div class="g"><div><label for="jpy">Yen ¥</label><input id="jpy" inputmode="decimal" value="5000"></div><div><label for="usd">Your currency</label><input id="usd" inputmode="decimal"></div></div><div class="rate"><label for="rate">¥ per 1 unit of your currency</label><input id="rate" inputmode="decimal" value="${r}"></div></div><p class="note">The default rate is a placeholder — set today's rate once and it's remembered on this device.</p><div class="sec"><h2>Quick prices</h2><ul class="list" id="quick"></ul></div>`}
     if(t==="trip")return tripHTML();
     if(t==="settings"){const cur=themeId();return `<div class="sec" style="margin-top:0"><h2 style="margin-top:4px">Theme</h2><p class="note">Colors for this phone only.</p><div class="themes">${Object.entries(THEMES).map(([id,t])=>{
@@ -337,8 +345,59 @@ const otherView={
       return `<button class="th" data-theme-id="${id}" aria-pressed="${id===cur}"><span class="sw">${pv.map(c=>`<i style="background:${c}"></i>`).join("")}</span><span><b>${esc(t.name)}</b>${t.note?`<small>${esc(t.note)}</small>`:""}</span></button>`}).join("")}</div></div>`}
     return `<div class="phr">${phrases.map(p=>`<div><div class="jp" lang="ja">${p[0]}</div><div class="ro">${p[1]}</div><div class="meta">${p[2]}</div></div>`).join("")}</div><p class="note">Tip: show the Japanese line on your screen to staff.</p><div class="sec"><h2>Emergency</h2><div class="sos"><div><b>110</b> Police</div><div><b>119</b> Ambulance / fire</div></div></div>`;
   },
-  after(t){if(t==="yen")conv()}
+  after(t){if(t==="yen")conv();if(t==="shinkansen")initTransit("shinkansen")}
 };
+
+/* ---------- train maps (subway per city, Shinkansen in Other) ---------- */
+let TM=null,TMfocus=null;
+const TVIEW={tokyo:[35.685,139.745,12.5],kyoto:[35.0,135.765,12.5],osaka:[34.685,135.505,12.5],nara:[34.8,135.68,10],shinkansen:[36.2,137.8,5.5]};
+function transitHTML(k){
+  const T=window.TRANSIT&&TRANSIT[k];if(!T)return `<p class="note">The train map didn't load. Check your connection and reopen this tab.</p>`;
+  const v=TVIEW[k];
+  return `<div class="mapbox tbox"><div id="tmap" class="tmap"></div></div>
+  <div class="tleg" role="group" aria-label="Lines">${T.lines.map((l,i)=>`<button class="tchip" data-tl="${i}" aria-pressed="false"><i style="background:${l.c}"></i>${esc(l.n)}</button>`).join("")}</div>
+  <p class="note">Tap a station to see its lines, or a line above to highlight it. ${k==="nara"?"Nara has no subway: these are the trains from Kyoto and Osaka, and around Nara. ":k==="shinkansen"?"Dashed lines are mini-Shinkansen that share tracks with regular trains. ":""}Lines are drawn station to station, so the shapes are approximate.</p>
+  <div class="acts"><a class="btn alt" href="https://www.google.com/maps/@${v[0]},${v[1]},${Math.round(v[2]+1)}z/data=!5m1!1e2" target="_blank" rel="noopener">Live transit in Google Maps</a></div>
+  <p class="note" style="font-size:12px">Map data: Mini Tokyo 3D (Tokyo), japan-train-data and © OpenStreetMap contributors.</p>`;
+}
+function initTransit(k){
+  const el=document.getElementById("tmap"),T=window.TRANSIT&&TRANSIT[k];if(!el||!window.L||!T)return;
+  if(TM){try{TM.remove()}catch(e){}TM=null}TMfocus=null;
+  const me=TM=L.map(el,{zoomSnap:.5,attributionControl:false});miniCredit(me);addBase(me,()=>TM===me);
+  // Own panes so the lines sit above the street map (which draws into the overlay pane).
+  me.createPane("tl").style.zIndex=450;me.createPane("ts").style.zIndex=460;
+  const css=getComputedStyle(document.documentElement),casing=css.getPropertyValue("--card").trim()||"#fff";
+  const pts=i=>[T.st[i][2],T.st[i][3]];
+  const lineOf=T.st.map(()=>[]);T.lines.forEach((l,li)=>l.s.forEach(i=>{if(!lineOf[i].includes(li))lineOf[i].push(li)}));
+  const layers=T.lines.map(l=>{
+    const ll=l.s.map(pts);
+    const g=L.layerGroup([L.polyline(ll,{pane:"tl",color:casing,weight:9,opacity:.9,interactive:false}),
+      L.polyline(ll,{pane:"tl",color:l.c,weight:5,opacity:1,dashArray:l.mini?"9 7":null,lineCap:"round",lineJoin:"round"})]).addTo(me);
+    return g});
+  const big=k==="shinkansen"?2:2;
+  const marks=T.st.map((s,i)=>{
+    const lines=lineOf[i],x=lines.length>=big,c=T.lines[lines[0]].c;
+    const m=L.circleMarker([s[2],s[3]],{pane:"ts",radius:x?6.5:4.5,color:x?"#1d2a52":c,weight:x?2.5:2.5,fillColor:"#fff",fillOpacity:1,bubblingMouseEvents:false}).addTo(me);
+    m.bindTooltip(esc(s[0]),{permanent:true,direction:"right",offset:[7,0],className:"stl"+(x?" int":"")});
+    m.bindPopup(`<b>${esc(s[0])}</b> <span lang="ja">${esc(s[1])}</span><div class="tpl">${lines.map(li=>`<span><i style="background:${T.lines[li].c}"></i>${esc(T.lines[li].n)}</span>`).join("")}</div><a class="btn go" style="min-height:36px;margin-top:8px" href="https://www.google.com/maps/dir/?api=1&destination=${s[2]},${s[3]}&travelmode=transit" target="_blank" rel="noopener">Directions here</a>`,{maxWidth:260});
+    return m});
+  const h=TVIEW[k]&&D[k]?hotelFor(k):null;
+  if(h)L.marker([h.lat,h.lng],{icon:hotelIcon(),title:"Your stay",interactive:false}).addTo(me);
+  // Station names: all of them when zoomed in, only interchanges in the middle, none when far out.
+  const zl=()=>{const z=me.getZoom(),a=k==="shinkansen"?[7,5]:k==="nara"?[12.5,10.5]:[14,12.5];
+    el.classList.toggle("lab-all",z>=a[0]);el.classList.toggle("lab-int",z>=a[1]&&z<a[0])};
+  me.on("zoomend",zl);
+  const all=T.st.map(s=>[s[2],s[3]]),v=TVIEW[k];
+  if(k==="shinkansen"||!v)me.fitBounds(all,{padding:[16,16]});else me.setView([v[0],v[1]],v[2]);zl();
+  const leg=document.querySelector(".tleg");
+  leg&&leg.addEventListener("click",e=>{const b=e.target.closest("[data-tl]");if(!b)return;const i=+b.dataset.tl;
+    TMfocus=TMfocus===i?null:i;
+    layers.forEach((g,j)=>g.eachLayer(p=>p.setStyle({opacity:TMfocus==null||TMfocus===j?(p.options.weight>6?.9:1):.12})));
+    marks.forEach((m,j)=>m.setStyle({opacity:TMfocus==null||lineOf[j].includes(TMfocus)?1:.15,fillOpacity:TMfocus==null||lineOf[j].includes(TMfocus)?1:.15}));
+    el.classList.toggle("focus",TMfocus!=null);marks.forEach((m,j)=>{const t=m.getTooltip();t&&t.getElement()&&t.getElement().classList.toggle("dim",TMfocus!=null&&!lineOf[j].includes(TMfocus))});
+    if(TMfocus!=null){layers[i].eachLayer(p=>p.bringToFront());me.fitBounds(T.lines[i].s.map(pts),{padding:[24,24]})}
+    leg.querySelectorAll("[data-tl]").forEach(x=>x.setAttribute("aria-pressed",TMfocus!=null&&+x.dataset.tl===TMfocus))});
+}
 
 
 /* ---------- add a place (shared with the trip) ---------- */
@@ -590,7 +649,7 @@ function openEvDetail(id){
     const b=e.target.closest("[data-evf=close]");if(b){closeEv();return}
     const ed=e.target.closest("[data-ev-edit]");if(ed){openEv({id:ed.dataset.evEdit});return}
     const dl=e.target.closest("[data-ev-del]");if(dl){if(confirm("Remove this event for everyone?")){TripSync.removeItem(trip.code,"events",dl.dataset.evDel).catch(er=>alert("Couldn't remove it: "+er.message));closeEv()}return}
-    const sh=e.target.closest("[data-ev-show]");if(sh){closeEv();const[k,i]=sh.dataset.evShow.split(":");ls.set("jgh-tab-"+k,"map");ls.set("jgh-f-"+k,"all");pendingCard=+i;location.hash=k}});
+    const sh=e.target.closest("[data-ev-show]");if(sh){closeEv();const[k,i]=sh.dataset.evShow.split(":");ls.set("jgh-tab-"+k,"map");resetF(k);pendingCard=+i;location.hash=k}});
   el.addEventListener("keydown",e=>{if(e.key==="Escape")closeEv()});
 }
 
@@ -671,7 +730,7 @@ function edgeColor(){
   const m=document.querySelector('meta[name="theme-color"]');if(m&&bar&&!bar.startsWith("var"))m.content=bar;
 }
 function show(key){
-  if(!key||!(D[key]||key==="other"||key==="cal")){home.style.display="";view.style.display="none";cur=null;if(LM){LM.remove();LM=null}edgeColor();return}
+  if(!key||!(D[key]||key==="other"||key==="cal")){home.style.display="";view.style.display="none";cur=null;if(LM){LM.remove();LM=null}if(TM){try{TM.remove()}catch(e){}TM=null}edgeColor();return}
   curKey=key;cur=key==="other"?otherView:key==="cal"?calView:cityView(key);
   top.style.background=`var(--${key})`;top.style.color=`var(--${key}-ink)`;setTimeout(edgeColor);
   document.getElementById("vtitle").textContent=key==="other"?"Other":key==="cal"?"Calendar":D[key].name;
@@ -685,6 +744,9 @@ function draw(keep){
   if(!cur)return;
   // Don't wipe what someone is typing when a remote update arrives.
   const a=document.activeElement;if(keep&&a&&panel.contains(a)&&a.tagName==="INPUT")return;
+  // Train maps don't change with live updates: leave them as they are.
+  if(keep&&(curTab==="metro"||curTab==="shinkansen")&&document.getElementById("tmap"))return;
+  if(TM){try{TM.remove()}catch(e){}TM=null}
   const openCard=keep&&document.getElementById("mcard")?.dataset.i;
   panel.innerHTML=cur.render(curTab);
   [...tabsEl.children].forEach(b=>b.setAttribute("aria-selected",b.dataset.t===curTab));
@@ -719,7 +781,7 @@ document.getElementById("view").addEventListener("click",e=>{
     m=Math.floor(((e.clientY-r.top)/H+ +g.dataset.h0)*2)/2,h=Math.min(23,Math.floor(m)),mm=m%1?"30":"00";openEv({date:sl.dataset.calSlot,time:String(h).padStart(2,"0")+":"+mm});return}
   const ee=e.target.closest("[data-ev-edit]");if(ee){openEv({id:ee.dataset.evEdit});return}
   const ed=e.target.closest("[data-ev-del]");if(ed){if(confirm("Remove this event for everyone?"))TripSync.removeItem(trip.code,"events",ed.dataset.evDel).catch(er=>alert("Couldn't remove it: "+er.message));return}
-  const es=e.target.closest("[data-ev-show]");if(es){const[k,i]=es.dataset.evShow.split(":");ls.set("jgh-tab-"+k,"map");ls.set("jgh-f-"+k,"all");pendingCard=+i;location.hash=k;return}
+  const es=e.target.closest("[data-ev-show]");if(es){const[k,i]=es.dataset.evShow.split(":");ls.set("jgh-tab-"+k,"map");resetF(k);pendingCard=+i;location.hash=k;return}
   const tp=e.target.closest("[data-ap=trip]");if(tp){apAction("trip");return}
   const ad=e.target.closest("[data-add]");if(ad){openAdd(ad.dataset.add);return}
   const edp=e.target.closest("[data-editp]");if(edp){const p=added.find(x=>x.id===edp.dataset.editp);if(p)openAdd(p.city,"",p);return}
@@ -732,7 +794,12 @@ document.getElementById("view").addEventListener("click",e=>{
     navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const l=document.getElementById("hl-"+k);setHotel(k,{lat:p.coords.latitude,lng:p.coords.longitude,a:(l&&l.value.trim())||"Your stay"})},err=>alert("Couldn't get your location: "+err.message),{enableHighAccuracy:true,timeout:15000}):alert("Location isn't available on this device.");return}
   const uh=e.target.closest("[data-unhotel]");if(uh){if(confirm("Clear this stay"+(trip?" for everyone in the trip":"")+"?"))setHotel(uh.dataset.unhotel,null);return}
 });
-panel.addEventListener("change",e=>{const f=e.target.closest("[data-filt]");if(f){ls.set("jgh-f-"+curKey,f.value);draw(true)}});
+panel.addEventListener("click",e=>{
+  if(e.target.closest("[data-filtbtn]")){filtOpen=!filtOpen;draw(true);return}
+  const b=e.target.closest("[data-ff]");if(!b)return;const v=b.dataset.ff,f=getF(curKey);
+  if(v==="done"){filtOpen=false}else if(v==="clear"){f.t=[];f.fav=false}else if(v==="fav"){f.fav=!f.fav}else{f.t=f.t.includes(v)?f.t.filter(x=>x!==v):f.t.concat(v)}
+  ls.set("jgh-f-"+curKey,f);draw(true);
+});
 panel.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="tname"){const b=panel.querySelector("[data-act=create],[data-act=join]");b&&b.click()}});
 // Place descriptions start folded; remember which ones are open so live updates don't close them.
 const openInfo=new Set();
@@ -748,8 +815,7 @@ document.addEventListener("click",e=>{
   setFold(card,!card.classList.contains("open"));
 });
 function jump(i){
-  ls.set("jgh-f-"+curKey,"all");
-  if(document.querySelector(".filt")?.value!=="all")draw(true);
+  const f=getF(curKey);if(f.t.length||f.fav){resetF(curKey);draw(true)}
   const el=document.getElementById(`c-${curKey}-${i}`);if(!el)return;
   document.querySelectorAll(".card.hl").forEach(x=>x.classList.remove("hl"));
   setFold(el,true);
