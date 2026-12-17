@@ -58,13 +58,6 @@ osaka:{
   name:"Osaka",color:"#2f6fd6",ink:"#ffffff",mode:"transit",
   center:{n:"Namba Station",lat:34.6666,lng:135.5009},
   places:[
-  {n:"Expo '70 Park & Tower of the Sun",c:"sight",lat:34.809513,lng:135.532397,a:"1-1 Senri Banpaku Koen, Suita, Osaka",h:"9:30am–5pm, closed Wednesdays · inside the tower needs advance booking",d:"Group plan, Sun 1/17. Big park from the 1970 World Expo with Taro Okamoto's giant Tower of the Sun. About 2 hours from Kyoto; the Osaka Monorail stops right by it.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"PEANUTS Cafe Osaka",c:"cafe",lat:34.805168,lng:135.535483,a:"LaLaport EXPOCITY 1F, 2-1 Senri Banpaku Koen, Suita, Osaka",h:"11am–9pm (to 10pm weekends)",d:"Group plan, Sun 1/17 lunch. Snoopy-themed café with character pancakes, burgers and café-only merch. Across from Expo '70 Park.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Osaka Castle",c:"museum",lat:34.687183,lng:135.525396,a:"1-1 Osakajo, Chuo Ward, Osaka",h:"9am–5pm (last entry 4:30) · park always open",d:"Group plan, Sun 1/17. The castle tower is a museum of the castle's history with a viewing deck on top. Surrounded by a big park and moats.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Dotonbori & Glico sign",c:"sight",lat:34.668926,lng:135.501055,a:"Dotonbori 1, Chuo Ward, Osaka",h:"Always open · best after dark",d:"Group plan, Sun 1/17. Osaka's neon canal strip with the Glico running man, giant food signs and street food: takoyaki, okonomiyaki, kushikatsu.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Amerikamura (American Village)",c:"clothing",lat:34.672085,lng:135.497947,a:"Nishi-Shinsaibashi 2, Chuo Ward, Osaka",h:"Shops about 11am–8pm",d:"Group plan, Sun 1/17. Youth-culture district of vintage clothing, streetwear and record shops around Triangle Park.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Hozenji Yokocho & Hozen-ji",c:"shrine",lat:34.667965,lng:135.503318,a:"1-2-16 Namba, Chuo Ward, Osaka",h:"Temple open 24 hours",d:"Group plan, Sun 1/17. Stone-paved lanes of small restaurants around a tiny temple whose moss-covered Fudo Myoo statue people splash with water for luck.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Shinsaibashi-suji",c:"shop",lat:34.673347,lng:135.501367,a:"Shinsaibashisuji 1–2, Chuo Ward, Osaka",h:"Shops about 10am–9pm",d:"Group plan, Sun 1/17 shopping and dessert. Long covered shopping street running north from Dotonbori.",by:"Diana Rosado",byId:"qf42g2acq36y"}
   ],
   tips:[
    ["Getting there","From Kyoto, the JR Special Rapid to Osaka Station takes about 30 minutes; the Hankyu line from Kawaramachi to Osaka-umeda about 45. Expo '70 Park is out in Suita: Osaka Monorail to Banpaku-kinen-koen."],
@@ -76,13 +69,6 @@ nara:{
   name:"Nara",color:"#3f8f3f",ink:"#ffffff",mode:"walking",
   center:{n:"Kintetsu-Nara Station",lat:34.6844,lng:135.8270},
   places:[
-  {n:"Nara Park",c:"nature",lat:34.682901,lng:135.854598,a:"Zoshicho, Nara",h:"Always open · deer crackers about ¥200",d:"Group plan, Mon 1/18. Over a thousand free-roaming deer. Buy shika senbei crackers from the stalls; bow and some deer bow back. They nip if you tease them.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Todai-ji (Great Buddha Hall)",c:"shrine",lat:34.689001,lng:135.839859,a:"406-1 Zoshicho, Nara",h:"8am–5pm (Nov–Mar) · ¥800",d:"Group plan, Mon 1/18. One of the world's largest wooden buildings, housing a 15 m bronze Buddha. Squeeze through the hole in the pillar behind it for luck.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Higashimuki Shopping Street",c:"food",lat:34.68308,lng:135.828733,a:"Higashimuki Nakamachi, Nara (by Kintetsu-Nara Station)",h:"Shops about 10am–8pm",d:"Group plan, Mon 1/18 lunch. Covered arcade of restaurants and snack shops between Kintetsu-Nara Station and the park.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Nigatsu-do",c:"sight",lat:34.689275,lng:135.844268,a:"406-1 Zoshicho, Nara (Todai-ji grounds)",h:"Open 24 hours · free",d:"Group plan, Mon 1/18. Hillside hall in Todai-ji's grounds with a wooden balcony looking out over Nara. A short uphill walk from the Great Buddha Hall.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Kasuga Taisha",c:"shrine",lat:34.680506,lng:135.846075,a:"160 Kasuganocho, Nara",h:"About 6:30am–5:30pm · outer grounds free",d:"Group plan, Mon 1/18. Vermilion shrine famous for its 3,000 stone and bronze lanterns. Walk the lantern-lined forest path up from the park.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Kofuku-ji & Sarusawa Pond",c:"shrine",lat:34.682974,lng:135.831865,a:"48 Noboriojicho, Nara",h:"Grounds always open · museum 9am–5pm",d:"Group plan, Mon 1/18. Old temple complex near the station. The five-storey pagoda is under scaffolding for repairs. Sarusawa Pond below gives the classic view.",by:"Diana Rosado",byId:"qf42g2acq36y"},
-  {n:"Naramachi",c:"shop",lat:34.6775,lng:135.8312,a:"Naramachi, Nara",h:"Shops about 10am–5pm",d:"Group plan, Mon 1/18. Old merchant quarter of wooden townhouses, craft shops and cafés. For mochi, Nakatanidou on Sanjo-dori pounds it at high speed out front.",by:"Diana Rosado",byId:"qf42g2acq36y"}
   ],
   tips:[
    ["Getting there","Kintetsu Limited Express from Kyoto Station to Kintetsu-Nara takes about 35 minutes; the regular express about 45. Everything here is walkable from the station."],
