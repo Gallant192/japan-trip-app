@@ -211,6 +211,38 @@ function addBase(map,live=()=>LM===map){
   styleFor(themeDark()).then(st=>{if(!live())return;L.maplibreGL({style:st,attribution:ATTR}).addTo(map)})
     .catch(()=>{const el=document.getElementById("lmap");if(live())map.attributionControl.addAttribution("Street map unavailable offline")});
 }
+/* ---------- train overlay on the places map ---------- */
+const TRAIN_SVG=`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 10h14" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="13.5" r="1.3" fill="currentColor"/><circle cx="15" cy="13.5" r="1.3" fill="currentColor"/><path d="M8 17l-2.5 4M16 17l2.5 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+let OV=null; // {key,map,t:transitLayers result}
+// Stored per city: {on:bool, off:[line names hidden]}. Names, not indexes, so edits to transit.js don't scramble it.
+const getOv=k=>{const v=ls.get("jgh-ov-"+k,null);return{on:!!(v&&v.on),off:v&&Array.isArray(v.off)?v.off:[]}};
+const setOv=(k,v)=>ls.set("jgh-ov-"+k,v);
+function ovHTML(k){
+  const T=window.TRANSIT&&TRANSIT[k];if(!T)return "";const o=getOv(k);
+  return `<div class="ovleg" id="ovleg"${o.on?"":" hidden"}><div class="ovhead"><b>Train lines</b><span><button class="lnk" data-ovall="1">All</button><button class="lnk" data-ovall="0">None</button></span></div>
+  <div class="tleg" role="group" aria-label="Train lines on the map">${T.lines.map(l=>`<button class="tchip" data-ovl="${esc(l.n)}" aria-pressed="${!o.off.includes(l.n)}"><i style="background:${l.c}"></i>${esc(l.n)}</button>`).join("")}</div></div>`;
+}
+function applyOv(k){
+  if(!LM||LMkey!==k)return;const T=TRANSIT[k],o=getOv(k),el=document.getElementById("lmap");if(!T||!el)return;
+  if(OV&&OV.map!==LM)OV=null;
+  if(o.on&&!OV)OV={map:LM,t:transitLayers(LM,k,el,{small:true})};
+  if(!o.on&&OV){OV.t.off();OV=null}
+  el.classList.toggle("tov",o.on);
+  const b=el.querySelector(".mtrain");if(b){b.classList.toggle("on",o.on);b.setAttribute("aria-pressed",o.on)}
+  const lg=document.getElementById("ovleg");if(lg){lg.hidden=!o.on;lg.querySelectorAll("[data-ovl]").forEach(x=>x.setAttribute("aria-pressed",!o.off.includes(x.dataset.ovl)))}
+  if(!OV)return;
+  const vis=T.lines.map(l=>!o.off.includes(l.n)),{layers,marks,lineOf}=OV.t;
+  layers.forEach((g,i)=>{if(vis[i])g.addTo(LM);else g.remove()});
+  marks.forEach((m,j)=>{if(lineOf[j].some(i=>vis[i]))m.addTo(LM);else m.remove()});
+  OV.t.zl();
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-ovl],[data-ovall]");if(!b||!b.closest("#ovleg"))return;
+  const k=curKey,T=TRANSIT[k],o=getOv(k);
+  if(b.dataset.ovall)o.off=b.dataset.ovall==="1"?[]:T.lines.map(l=>l.n);
+  else{const n=b.dataset.ovl;o.off=o.off.includes(n)?o.off.filter(x=>x!==n):[...o.off,n]}
+  setOv(k,o);applyOv(k);
+});
 function initMap(key,list,keepView){
   const el=document.getElementById("lmap");if(!el||!window.L)return;
   let view=null;if(LM){if(keepView&&LMkey===key)view={c:LM.getCenter(),z:LM.getZoom()};LM.remove();LM=null}
@@ -224,6 +256,13 @@ function initMap(key,list,keepView){
   const Fit=L.Control.extend({onAdd(){const d=L.DomUtil.create("div","leaflet-bar");d.innerHTML=`<a href="#" role="button" class="mfit" title="Show all pins" aria-label="Show all pins">⤢</a>`;
     L.DomEvent.on(d.firstChild,"click",e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);fit()});return d}});
   new Fit({position:"topright"}).addTo(LM);
+  if(window.TRANSIT&&TRANSIT[key]){
+    const Tr=L.Control.extend({onAdd(){const d=L.DomUtil.create("div","leaflet-bar");const on=getOv(key).on;
+      d.innerHTML=`<a href="#" role="button" class="mtrain${on?" on":""}" title="Show train lines" aria-label="Show train lines" aria-pressed="${on}">${TRAIN_SVG}</a>`;
+      L.DomEvent.on(d.firstChild,"click",e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);const o=getOv(key);o.on=!o.on;setOv(key,o);applyOv(key)});return d}});
+    new Tr({position:"topright"}).addTo(LM);
+  }
+  OV=null;applyOv(key);
   LM.on("click",hideCard);
 }
 function showCard(i){
@@ -263,7 +302,7 @@ function cityView(key){
    tabs:[["map","Map"],["places","Places"],["metro",key==="nara"?"Trains":"Subway map"],["know","Know before you go"]],
    render(t){
      if(t==="metro")return transitHTML(key);
-     if(t==="map")return `<div class="mapbox"><div id="lmap"></div><div class="mcard" id="mcard" hidden></div></div>${placesHTML(key)}`;
+     if(t==="map")return `<div class="mapbox"><div id="lmap"></div><div class="mcard" id="mcard" hidden></div></div>${ovHTML(key)}${placesHTML(key)}`;
      if(t==="places")return placesHTML(key);
      const h=hotelFor(key);
      return `<div class="sec"><h2>${esc(c.name)} tips</h2><ul class="list">${c.tips.map(x=>`<li><b>${esc(x[0])}</b>${esc(x[1])}</li>`).join("")}</ul><h2>Your stay</h2><ul class="list"><li>${h?`<b>${esc(h.a||"Your stay")}</b><a class="btn go" style="margin-top:8px" href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=${c.mode}" target="_blank" rel="noopener">Directions back to your stay</a>`:`<b>Not set yet</b>Add it under Other → Trip to see distances from your stay and a way back.`}</li></ul></div>`;
@@ -360,35 +399,40 @@ function transitHTML(k){
   <div class="acts"><a class="btn alt" href="https://www.google.com/maps/@${v[0]},${v[1]},${Math.round(v[2]+1)}z/data=!5m1!1e2" target="_blank" rel="noopener">Live transit in Google Maps</a></div>
   <p class="note" style="font-size:12px">Map data: Mini Tokyo 3D (Tokyo), japan-train-data and © OpenStreetMap contributors.</p>`;
 }
-function initTransit(k){
-  const el=document.getElementById("tmap"),T=window.TRANSIT&&TRANSIT[k];if(!el||!window.L||!T)return;
-  if(TM){try{TM.remove()}catch(e){}TM=null}TMfocus=null;
-  const me=TM=L.map(el,{zoomSnap:.5,attributionControl:false});miniCredit(me);addBase(me,()=>TM===me);
+// Draws a train network onto a Leaflet map. Used by the train-map tabs and the overlay on the places map.
+function transitLayers(me,k,el,o){
+  const T=TRANSIT[k],sm=!!o.small;
   // Own panes so the lines sit above the street map (which draws into the overlay pane).
-  me.createPane("tl").style.zIndex=450;me.createPane("ts").style.zIndex=460;
+  if(!me.getPane("tl")){me.createPane("tl").style.zIndex=450;me.createPane("ts").style.zIndex=460}
   const css=getComputedStyle(document.documentElement),casing=css.getPropertyValue("--card").trim()||"#fff";
   const pts=i=>[T.st[i][2],T.st[i][3]];
   const lineOf=T.st.map(()=>[]);T.lines.forEach((l,li)=>l.s.forEach(i=>{if(!lineOf[i].includes(li))lineOf[i].push(li)}));
   const layers=T.lines.map(l=>{
     const ll=l.s.map(pts);
-    const g=L.layerGroup([L.polyline(ll,{pane:"tl",color:casing,weight:9,opacity:.9,interactive:false}),
-      L.polyline(ll,{pane:"tl",color:l.c,weight:5,opacity:1,dashArray:l.mini?"9 7":null,lineCap:"round",lineJoin:"round"})]).addTo(me);
-    return g});
-  const big=k==="shinkansen"?2:2;
+    return L.layerGroup([L.polyline(ll,{pane:"tl",color:casing,weight:sm?7:9,opacity:.9,interactive:false}),
+      L.polyline(ll,{pane:"tl",color:l.c,weight:sm?4:5,opacity:1,dashArray:l.mini?"9 7":null,lineCap:"round",lineJoin:"round",interactive:!sm})]).addTo(me)});
   const marks=T.st.map((s,i)=>{
-    const lines=lineOf[i],x=lines.length>=big,c=T.lines[lines[0]].c;
-    const m=L.circleMarker([s[2],s[3]],{pane:"ts",radius:x?6.5:4.5,color:x?"#1d2a52":c,weight:x?2.5:2.5,fillColor:"#fff",fillOpacity:1,bubblingMouseEvents:false}).addTo(me);
+    const lines=lineOf[i],x=lines.length>=2,c=T.lines[lines[0]].c;
+    const m=L.circleMarker([s[2],s[3]],{pane:"ts",radius:sm?(x?5:3.5):(x?6.5:4.5),color:x?"#1d2a52":c,weight:sm?2:2.5,fillColor:"#fff",fillOpacity:1,bubblingMouseEvents:false}).addTo(me);
     m.bindTooltip(esc(s[0]),{permanent:true,direction:"right",offset:[7,0],className:"stl"+(x?" int":"")});
     m.bindPopup(`<b>${esc(s[0])}</b> <span lang="ja">${esc(s[1])}</span><div class="tpl">${lines.map(li=>`<span><i style="background:${T.lines[li].c}"></i>${esc(T.lines[li].n)}</span>`).join("")}</div><a class="btn go" style="min-height:36px;margin-top:8px" href="https://www.google.com/maps/dir/?api=1&destination=${s[2]},${s[3]}&travelmode=transit" target="_blank" rel="noopener">Directions here</a>`,{maxWidth:260});
     return m});
+  // Station names: all of them when zoomed in, only interchanges in the middle, none when far out.
+  const zl=()=>{const z=me.getZoom(),a=k==="shinkansen"?[7,5]:k==="nara"?[12.5,10.5]:sm?[15,13.5]:[14,12.5];
+    el.classList.toggle("lab-all",z>=a[0]);el.classList.toggle("lab-int",z>=a[1]&&z<a[0])};
+  me.on("zoomend",zl);me.whenReady(zl);
+  const off=()=>{me.off("zoomend",zl);layers.forEach(g=>g.remove());marks.forEach(m=>m.remove());el.classList.remove("lab-all","lab-int")};
+  return {layers,marks,lineOf,pts,zl,off};
+}
+function initTransit(k){
+  const el=document.getElementById("tmap"),T=window.TRANSIT&&TRANSIT[k];if(!el||!window.L||!T)return;
+  if(TM){try{TM.remove()}catch(e){}TM=null}TMfocus=null;
+  const me=TM=L.map(el,{zoomSnap:.5,attributionControl:false});miniCredit(me);addBase(me,()=>TM===me);
+  const {layers,marks,lineOf,pts}=transitLayers(me,k,el,{});
   const h=TVIEW[k]&&D[k]?hotelFor(k):null;
   if(h)L.marker([h.lat,h.lng],{icon:hotelIcon(),title:"Your stay",interactive:false}).addTo(me);
-  // Station names: all of them when zoomed in, only interchanges in the middle, none when far out.
-  const zl=()=>{const z=me.getZoom(),a=k==="shinkansen"?[7,5]:k==="nara"?[12.5,10.5]:[14,12.5];
-    el.classList.toggle("lab-all",z>=a[0]);el.classList.toggle("lab-int",z>=a[1]&&z<a[0])};
-  me.on("zoomend",zl);
   const all=T.st.map(s=>[s[2],s[3]]),v=TVIEW[k];
-  if(k==="shinkansen"||!v)me.fitBounds(all,{padding:[16,16]});else me.setView([v[0],v[1]],v[2]);zl();
+  if(k==="shinkansen"||!v)me.fitBounds(all,{padding:[16,16]});else me.setView([v[0],v[1]],v[2]);
   const leg=document.querySelector(".tleg");
   leg&&leg.addEventListener("click",e=>{const b=e.target.closest("[data-tl]");if(!b)return;const i=+b.dataset.tl;
     TMfocus=TMfocus===i?null:i;
