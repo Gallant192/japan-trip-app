@@ -259,7 +259,7 @@ function placesHTML(key){
   o+=`<div class="cards">`+vis.map(({p,i})=>{
     const sn=!!mySeen[pk(p)];
     return `<article class="card" id="c-${key}-${i}"><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${catTag(p.c)}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div>${starBtn(p)}</div>
-    ${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div>
+    ${p.d||p.a||p.h?`<details class="more" data-more-k="${esc(pk(p))}"${openInfo.has(pk(p))?" open":""}><summary>About this place</summary>${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div></details>`:""}
     <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt==="fav"?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing in this category."}</p>`)+`</div>`;
   return o;
 }
@@ -747,11 +747,15 @@ document.getElementById("view").addEventListener("click",e=>{
 });
 panel.addEventListener("change",e=>{const f=e.target.closest("[data-filt]");if(f){ls.set("jgh-f-"+curKey,f.value);draw(true)}});
 panel.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="tname"){const b=panel.querySelector("[data-act=create],[data-act=join]");b&&b.click()}});
+// Place descriptions start folded; remember which ones are open so live updates don't close them.
+const openInfo=new Set();
+document.addEventListener("toggle",e=>{const d=e.target;if(d.matches&&d.matches("details.more")){d.open?openInfo.add(d.dataset.moreK):openInfo.delete(d.dataset.moreK)}},true);
 function jump(i){
   ls.set("jgh-f-"+curKey,"all");
   if(document.querySelector(".filt")?.value!=="all")draw(true);
   const el=document.getElementById(`c-${curKey}-${i}`);if(!el)return;
   document.querySelectorAll(".card.hl").forEach(x=>x.classList.remove("hl"));
+  const m=el.querySelector("details.more");if(m)m.open=true;
   el.classList.add("hl");el.scrollIntoView({behavior:"smooth",block:"center"});
 }
 const route=()=>{
