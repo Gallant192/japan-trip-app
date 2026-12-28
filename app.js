@@ -499,10 +499,13 @@ async function geocode(name,addr,city){
   if(name&&simp)tries.push(name+", "+simp);
   if(simp)tries.push(simp);
   if(name)tries.push(name);
+  // Then drop words from the front: "Living Room pug cafe" → "pug cafe, Kyoto". These count as a closest match.
+  const w=String(name||"").split(/\s+/).filter(Boolean);
+  for(let k=1;k<=w.length-2&&tries.length<7;k++)tries.push(w.slice(k).join(" ")+", "+town);
   for(let i=0;i<tries.length;i++){
     if(i)await wait(1100);
     const u="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=jp&accept-language=en&viewbox="+vb+"&q="+encodeURIComponent(tries[i]);
-    const r=await fetch(u).then(x=>x.json());
+    const r=await fetch(u).then(x=>x.json()).catch(()=>null);
     if(r&&r[0])return {lat:+r[0].lat,lng:+r[0].lon,label:r[0].display_name,exact:i<2&&!!name};
   }
   return null;
@@ -563,12 +566,13 @@ async function apAction(a){
       err=>apMsg("Couldn't get your location: "+err.message,"err"),{enableHighAccuracy:true,timeout:15000});return}
   if(a==="find"){
     const t=$ap("ap-text").value,s=parseShare(t);
+    if(!s.name&&$ap("ap-name").value.trim())s.name=$ap("ap-name").value.trim();   // a bare link plus a typed Name
     if(!t.trim()){apMsg("Paste a link or type a place name first.","err");return}
     if(s.link)AP.link=s.link;AP.addr=s.addr;if(s.addr)$ap("ap-addr").value=s.addr;
     if(s.name&&!$ap("ap-name").value.trim())$ap("ap-name").value=s.name;
     const city=cityOf(s.addr)||cityOf(s.name)||$ap("ap-city").value;$ap("ap-city").value=city;
     if(s.loc){apMsg("Found the spot from the link. Drag the pin if it's off.","ok");apSetLoc(s.loc);return}
-    if(!s.name&&!s.addr){apMsg("That link doesn't say where the place is. Type the place name in the box and tap Find it again, or tap the map to drop the pin.","err");apSetLoc(D[city].center,13);AP.loc=null;apCheck();return}
+    if(!s.name&&!s.addr){apMsg(/goo\.gl|share\.google/i.test(s.link||"")?"Short links from the Google Maps app don't include the location, and Google won't let this app open them. Type the place's name in Name below (or under the link) and tap Find it again. The link is kept, so the name still opens the Google Maps listing.":"That link doesn't say where the place is. Type the place name in Name below and tap Find it again, or tap the map to drop the pin.","err");apSetLoc(D[city].center,13);AP.loc=null;apCheck();return}
     apMsg("Looking it up…");
     try{
       const g=await geocode(s.name,s.addr,city);if(!AP)return;
