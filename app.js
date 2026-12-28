@@ -618,7 +618,7 @@ const FUN=["#ff6b8b","#ff9f43","#2ec4b6","#4d96ff","#9b5de5","#f15bb5","#00a6c7"
 /* Travel between plans: each timed plan with a place links to the next one that day, starting and ending at the stay. */
 const WALK_SVG=`<svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4" r="2" fill="currentColor"/><path d="M10 21l2-6 3 3v3M9 12l2-4 4 1 2 3M11 8l-1 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const RIDE_SVG=`<svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 10h14" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="13.5" r="1.3" fill="currentColor"/><circle cx="15" cy="13.5" r="1.3" fill="currentColor"/><path d="M8 17l-2.5 4M16 17l2.5 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
-const evEnd=e=>{const s=toMin(e.time);let en=e.end?toMin(e.end):s+60;return en<=s?s+60:en};
+const evEnd=e=>endMin(e);
 function legsFor(d){
   const timed=evsOn(d).filter(e=>e.time),list=timed.sort((a,b)=>a.time.localeCompare(b.time)).map(e=>({e,L:evLoc(e)})).filter(x=>x.L);
   if(!list.length)return[];
@@ -699,15 +699,18 @@ const weekStart=d=>addDays(d,-dObj(d).getUTCDay());   // weeks start on Sunday
 const evsOn=d=>events.filter(e=>e.date===d);
 
 // Lays out timed events like Google Calendar: overlapping ones share the width.
+// End in minutes. An end earlier than the start runs past midnight, so the block goes to the bottom of the day.
+const endMin=e=>{const s=toMin(e.time);if(!e.end)return s+60;const en=toMin(e.end);return en>s?en:en<s?24*60:s+60};
+const overnight=e=>e.time&&e.end&&toMin(e.end)<toMin(e.time);
 function layout(list){
-  const t=list.filter(e=>e.time).map(e=>{const s=toMin(e.time);let en=e.end?toMin(e.end):s+60;if(en<=s)en=s+60;return{ev:e,s,en}}).sort((a,b)=>a.s-b.s||b.en-a.en);
+  const t=list.filter(e=>e.time).map(e=>({ev:e,s:toMin(e.time),en:endMin(e)})).sort((a,b)=>a.s-b.s||b.en-a.en);
   let group=[],end=-1;const out=[];
   const flush=()=>{const cols=[];group.forEach(g=>{let c=cols.findIndex(x=>x<=g.s);if(c<0){c=cols.length;cols.push(0)}cols[c]=g.en;g.col=c});group.forEach(g=>{g.n=cols.length;out.push(g)});group=[]};
   t.forEach(g=>{if(g.s>=end&&group.length)flush();group.push(g);end=Math.max(end,g.en)});
   if(group.length)flush();return out;
 }
 function hourRange(list){
-  let a=7,b=23;list.forEach(e=>{if(!e.time)return;const s=Math.floor(toMin(e.time)/60);let en=e.end?Math.ceil(toMin(e.end)/60):s+1;if(en<=s)en=s+1;a=Math.min(a,s);b=Math.max(b,Math.min(24,en))});
+  let a=7,b=23;list.forEach(e=>{if(!e.time)return;const s=Math.floor(toMin(e.time)/60),en=Math.ceil(endMin(e)/60);a=Math.min(a,s);b=Math.max(b,Math.min(24,en))});
   return[a,b];
 }
 const textOn=hex=>{const c=parseInt(hex.slice(1),16),r=c>>16,g=(c>>8)&255,b=c&255;return(r*299+g*587+b*114)/1000>170?"#1d2a52":"#fff"};
@@ -727,7 +730,7 @@ function gridHTML(days,compact){
     const W=compact?"100%":"(100% - var(--gut))";
     layout(evsOn(d)).forEach(g=>{const e=g.ev,c=evColor(e),top=(g.s/60-h0)*H,ht=Math.max((g.en-g.s)/60*H-3,compact?22:28),L=evLoc(e);
       o+=`<button class="blk" data-ev-open="${esc(e.id)}" style="top:${top}px;height:${ht}px;left:calc(${g.col}*${W}/${g.n} + 2px);width:calc(${W}/${g.n} - 4px);--c:${c};color:${textOn(c)}">
-        <span class="bt">${esc(e.title)}</span>${compact?"":`<span class="bm">${esc(fmtTime(e.time))}${e.end?"–"+esc(fmtTime(e.end)):""}${L?" · "+esc(L.name):""}</span>`}</button>`});
+        <span class="bt">${esc(e.title)}</span>${compact?"":`<span class="bm">${esc(fmtTime(e.time))}${e.end?"–"+esc(fmtTime(e.end))+(overnight(e)?" (next day)":""):""}${L?" · "+esc(L.name):""}</span>`}</button>`});
     if(!compact){const max=(h1-h0)*H;legsFor(d).forEach(g=>{const y=Math.min(Math.max((g.at/60-h0)*H,16),max-16);o+=legTag(g,`top:${y}px`)})}
     if(d===today){const m=nowMinJP();if(m>=h0*60&&m<=h1*60)o+=`<div class="now" style="top:${(m/60-h0)*H}px"><i></i></div>`}
     o+=`</div>`});
@@ -749,7 +752,7 @@ function listHTML(){
   list.forEach(ev=>{if(ev.date!==day){if(day){endLeg();o+=`</div>`}day=ev.date;legs=legsFor(day);o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}" id="ld-${ev.date}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
     legs.filter(g=>g.to===ev.id).forEach(g=>o+=legRow(g));
     const L=evLoc(ev),c=evColor(ev);
-    o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end)):""):"All day"}${L?" · "+esc(L.name):""}</small>${L&&L.d?`<small class="evd2">${esc(L.d)}</small>`:""}</span></button>`});
+    o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end))+(overnight(ev)?" (next day)":""):""):"All day"}${L?" · "+esc(L.name):""}</small>${L&&L.d?`<small class="evd2">${esc(L.d)}</small>`:""}</span></button>`});
   endLeg();return o+`</div></div>`;
 }
 function calHTML(mode){
@@ -788,7 +791,7 @@ function openEvDetail(id){
   const L=evLoc(ev),mine=ev.byId===ME,c=evColor(ev);
   const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",ev.title);
   el.innerHTML=`<div class="sheet-in evd" style="--c:${c}"><div class="row"><h2 style="flex:1">${esc(ev.title)}</h2><button class="x" data-evf="close" aria-label="Close">×</button></div>
-    <p class="when">${esc(fmtDay(ev.date))} · ${ev.time?esc(fmtTime(ev.time))+(ev.end?" – "+esc(fmtTime(ev.end)):""):"All day"}</p>
+    <p class="when">${esc(fmtDay(ev.date))} · ${ev.time?esc(fmtTime(ev.time))+(ev.end?" – "+esc(fmtTime(ev.end))+(overnight(ev)?" (next day)":""):""):"All day"}</p>
     ${L?`<p>📍 <a class="nlink" href="${L.link}" target="_blank" rel="noopener">${esc(L.name)}</a></p>`:""}
     ${L&&L.d?`<p class="pdesc">${esc(L.d)}</p>`:""}${L&&(L.a||L.h)?`<div class="meta">${L.a?esc(L.a):""}${L.a&&L.h?"<br>":""}${L.h?"Hours: "+esc(L.h):""}</div>`:""}
     ${ev.d?`<p><b>Note:</b> ${esc(ev.d)}</p>`:""}
