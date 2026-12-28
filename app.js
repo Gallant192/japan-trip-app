@@ -513,12 +513,12 @@ async function geocode(name,addr,city){
 
 let AP=null; // the open "add a place" sheet
 function closeAdd(){if(!AP)return;if(AP.map)AP.map.remove();AP.el.remove();AP=null;document.body.style.overflow=""}
-function openAdd(city,text,ex){
+function openAdd(city,text,ex,back){
   closeAdd();if(ex)city=ex.city;
   const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",ex?"Edit place":"Add a place");
   const can=SYNC&&trip&&!placesOff;
   el.innerHTML=`<div class="sheet-in"><div class="row"><h2 style="flex:1">${ex?"Edit place":"Add a place"}</h2><button class="x" data-ap="close" aria-label="Close">×</button></div>
-  ${can?`<p class="note">${ex?"Changes show for everyone. It stays marked as added by "+esc(ex.by||"someone")+". Paste a new link and tap Find it to move it, or drag the pin.":"Everyone in the trip will see it, marked as added by you."}</p>
+  ${can?`<p class="note">${ex?"Changes show for everyone. It stays marked as added by "+esc(ex.by||"someone")+". Paste a new link and tap Find it to move it, or drag the pin.":(back?"It's saved to the "+"city's places for everyone (marked as added by you), then put on your plan.":"Everyone in the trip will see it, marked as added by you.")}</p>
   <label for="ap-text">${ex?"New Google Maps link (optional)":"Paste a Google Maps link, or what Maps shares"}</label>
   <textarea id="ap-text" rows="3" placeholder="In Google Maps: open the place → Share → Copy, then paste here. A place name works too.">${esc(text||"")}</textarea>
   <div class="acts"><button class="btn go" data-ap="find">Find it</button><button class="btn alt" data-ap="here">Use where I am now</button></div>
@@ -533,7 +533,7 @@ function openAdd(city,text,ex){
   <div class="acts"><button class="btn go" id="ap-save" data-ap="save" disabled>${ex?"Save changes":"Add for everyone"}</button></div>`
   :`<p>${placesOff&&trip?"Adding places needs a one-time update to the trip's Firebase rules. Ask whoever set up the trip.":SYNC?"Join the shared trip first, so everyone sees what you add.":"Sharing isn't set up in this copy of the app."}</p>${SYNC&&!trip?`<div class="acts"><button class="btn go" data-ap="trip">Go to Trip</button></div>`:""}`}</div>`;
   document.body.appendChild(el);document.body.style.overflow="hidden";
-  AP={el,loc:null,link:ex?ex.link||"":"",addr:"",map:null,marker:null,ex:ex||null};
+  AP={el,loc:null,link:ex?ex.link||"":"",addr:"",map:null,marker:null,ex:ex||null,back:back||null};
   if(ex&&can){$ap("ap-name").value=ex.n||"";$ap("ap-note").value=ex.d||"";$ap("ap-addr").value=ex.a||"";$ap("ap-hours").value=ex.h||"";apSetLoc({lat:ex.lat,lng:ex.lng});$ap("ap-city").value=ex.city}
   el.addEventListener("click",e=>{if(e.target===el){closeAdd();return}const b=e.target.closest("[data-ap]");if(b)apAction(b.dataset.ap)});
   el.addEventListener("input",apCheck);el.addEventListener("change",e=>{if(e.target.id==="ap-city"&&AP.map&&!AP.loc)AP.map.setView(D[e.target.value].center,13)});
@@ -557,7 +557,7 @@ function apSetLoc(l,zoom){
   apCheck();
 }
 async function apAction(a){
-  if(a==="close")return closeAdd();
+  if(a==="close"){const b=AP&&AP.back;closeAdd();if(b)openEv(b);return}
   if(a==="trip"){closeAdd();ls.set("jgh-tab-other","trip");location.hash="other";if(curKey==="other"){curTab="trip";show("other")}return}
   if(a==="here"){
     if(!navigator.geolocation){apMsg("Location isn't available on this device.","err");return}
@@ -567,7 +567,7 @@ async function apAction(a){
   if(a==="find"){
     const t=$ap("ap-text").value,s=parseShare(t);
     if(!s.name&&$ap("ap-name").value.trim())s.name=$ap("ap-name").value.trim();   // a bare link plus a typed Name
-    if(!t.trim()){apMsg("Paste a link or type a place name first.","err");return}
+    if(!t.trim()&&!$ap("ap-name").value.trim()){apMsg("Paste a link or type a place name first.","err");return}
     if(s.link)AP.link=s.link;AP.addr=s.addr;if(s.addr)$ap("ap-addr").value=s.addr;
     if(s.name&&!$ap("ap-name").value.trim())$ap("ap-name").value=s.name;
     const city=cityOf(s.addr)||cityOf(s.name)||$ap("ap-city").value;$ap("ap-city").value=city;
@@ -586,7 +586,10 @@ async function apAction(a){
     const place={city,n,c:$ap("ap-cat").value,lat:+AP.loc.lat.toFixed(6),lng:+AP.loc.lng.toFixed(6),a:$ap("ap-addr").value.trim(),d:$ap("ap-note").value.trim(),link:AP.link||"",by:ex?ex.by:trip.name,byId:ex?ex.byId:ME};
     if(h)place.h=h;
     if(ex){if(ex.created)place.created=ex.created;TripSync.setItem(trip.code,"places",ex.id,place).catch(e=>alert("Couldn't save the changes: "+e.message))}
-    else TripSync.addPlace(trip.code,place).catch(e=>alert(/permission/i.test(e.message)&&!["tokyo","kyoto"].includes(city)?"Adding "+D[city].name+" places needs a one-time update to the trip's Firebase rules. Ask whoever set up the trip.":"Couldn't add the place: "+e.message));
+    else{const back=AP.back;
+      TripSync.addPlace(trip.code,place).then(id=>{if(back)openEv({...back,place:"u:"+id})})
+        .catch(e=>{alert(/permission/i.test(e.message)&&!["tokyo","kyoto"].includes(city)?"Adding "+D[city].name+" places needs a one-time update to the trip's Firebase rules. Ask whoever set up the trip.":"Couldn't add the place: "+e.message);if(back)openEv(back)});
+      closeAdd();if(back)return}
     closeAdd();if(curKey!==city)location.hash=city;
     return}
 }
@@ -813,8 +816,8 @@ function placeOptions(sel){
 function openEv(pre){
   if(!SYNC||!trip||eventsOff){location.hash="cal";return}
   closeEv();pre=pre||{};
-  const ex=pre.id?events.find(e=>e.id===pre.id):null,v=ex||pre;
-  const custom=!!(ex&&!ex.place&&ex.lat!=null);
+  const ex=pre.id?events.find(e=>e.id===pre.id):null,v={...(ex||pre),...(pre.draft||{}),...(pre.place&&ex?{place:pre.place}:{})};
+  const custom=!!(ex&&!ex.place&&ex.lat!=null&&!pre.place);
   const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",ex?"Edit event":"Add event");
   const day=v.date||(curKey==="cal"?calSel():(()=>{const t=todayJP();const next=[...events].map(e=>e.date).filter(d=>d>=t).sort()[0];return next||t})());
   const title=v.title||(pre.place&&findPlace(pre.place)?findPlace(pre.place).p.n:"");
@@ -823,7 +826,7 @@ function openEv(pre){
   <div class="g3"><div><label for="ev-date">Day</label><input id="ev-date" type="date" value="${esc(day)}"></div>
   <div><label for="ev-time">Starts</label><input id="ev-time" type="time" value="${esc(v.time||"")}"></div>
   <div><label for="ev-end">Ends</label><input id="ev-end" type="time" value="${esc(v.end||"")}"></div></div>
-  <label for="ev-place">Where</label><select id="ev-place"><option value="">No location</option>${placeOptions(custom?"":(v.place||""))}<option value="__other"${custom?" selected":""}>Somewhere else…</option></select><p id="ev-pd" class="note pdesc"></p>
+  <label for="ev-place">Where</label><select id="ev-place"><option value="">No location</option>${placeOptions(custom?"":(v.place||""))}<option value="__new">＋ New place (adds it to the city's places)…</option><option value="__other"${custom?" selected":""}>Somewhere else, just for this plan…</option></select><p id="ev-pd" class="note pdesc"></p>
   <div id="ev-other"${custom?"":" hidden"}><label for="ev-q">Paste a Maps link or type a place name</label><div class="filterbar" style="margin:0"><input id="ev-q" value="${esc(custom?(ex.ln||""):"")}"><button class="btn alt" data-evf="find">Find</button></div><p id="ev-msg" class="note">${custom?"📍 "+esc(ex.ln||ex.a||"Set"):""}</p></div>
   <label for="ev-note">Note (optional)</label><input id="ev-note" maxlength="300" value="${esc(v.d||"")}" placeholder="Reservation number, who's going…">
   <div class="acts"><button class="btn go" id="ev-save" data-evf="save">${ex?"Save changes":"Add for everyone"}</button></div>
@@ -833,7 +836,16 @@ function openEv(pre){
   el.addEventListener("click",e=>{if(e.target===el){closeEv();return}const b=e.target.closest("[data-evf]");if(b)evAction(b.dataset.evf)});
   // Show the place's description under the picker; it also shows on the plan itself.
   const pd=()=>{const f=findPlace(el.querySelector("#ev-place").value),b=el.querySelector("#ev-pd");b.textContent=f&&f.p.d?f.p.d:"";b.hidden=!b.textContent};pd();
-  el.addEventListener("change",e=>{if(e.target.id==="ev-place"){el.querySelector("#ev-other").hidden=e.target.value!=="__other";pd()}});
+  el.addEventListener("change",e=>{if(e.target.id!=="ev-place")return;
+    if(e.target.value==="__new"){
+      // Keep what's typed so far, add the place, then come back with it picked.
+      const q=id=>el.querySelector("#"+id).value,date=q("ev-date");
+      const back={id:EV.id||undefined,date,draft:{title:q("ev-title").trim(),date,time:q("ev-time"),end:q("ev-end"),d:q("ev-note")}};
+      // Guess the city from the plans on that day, or the closest day that has some.
+      const cityOn=d=>evsOn(d).map(evLoc).filter(Boolean).map(L=>L.k||nearestCity(L)).find(Boolean);
+      let near=null;for(let i=0;i<=10&&!near;i++)near=cityOn(addDays(date,i))||cityOn(addDays(date,-i));
+      closeEv();openAdd(D[curKey]&&CITIES.includes(curKey)?curKey:near||"tokyo","",null,back);return}
+    el.querySelector("#ev-other").hidden=e.target.value!=="__other";pd()});
   el.addEventListener("keydown",e=>{if(e.key==="Escape")closeEv()});
   el.querySelector("#ev-title").focus();
 }
