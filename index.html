@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Japan trip">
-<script src="themes.js?v=26"></script>
+<script src="themes.js?v=27"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -170,6 +170,17 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
 .card.fold{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .card .side{display:flex;flex-direction:column;align-items:center;flex:none}
 .tbox #tmap{height:min(68vh,560px)}
+.dist.rt{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;font-weight:700;white-space:nowrap}
+.card .acts:has(> :nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.legs{margin:14px 0 6px}.legs h3{margin:0 0 8px;font-size:16px}.legs.in{margin:10px 0}
+.leg{display:flex;align-items:center;gap:10px;padding:9px 12px;border:2px dashed var(--line);border-radius:14px;margin:6px 0;color:var(--ink);text-decoration:none;background:var(--card)}
+.leg .ci{width:22px;height:22px;flex:none;color:var(--soft)}
+.leg span{flex:1;min-width:0;display:flex;flex-direction:column}.leg b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.leg small{font-size:12.5px;color:var(--soft)}
+.leg i{font-style:normal;font-weight:800;font-size:13px;text-decoration:underline}
+.leg.tight{border-color:#e2412c}.leg.tight small{color:#c2331f;font-weight:700}
+.leg.in{margin:4px 0 4px 18px;padding:6px 10px;border-radius:12px}
+.evb small.evd2{font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;opacity:.85}
+.pdesc{margin:6px 0}
 .tov .leaflet-gl-layer{opacity:.6}
 .mtrain{display:grid!important;place-items:center;color:var(--ink)}
 .mtrain.on{background:var(--ink)!important;color:var(--card)!important}
@@ -323,12 +334,12 @@ textarea{width:100%;min-height:140px;font:inherit;font-size:16px;border:2px soli
 .th b{display:block;font-size:15px}.th small{display:block;color:var(--soft);font-size:12px;line-height:1.3}
 </style>
 
-<script src="firebase-config.js?v=26"></script>
-<script src="sync.js?v=26"></script>
-<script src="vendor/leaflet.js?v=26"></script>
-<script src="vendor/maplibre-gl.js?v=26"></script>
-<script src="vendor/leaflet-maplibre-gl.js?v=26"></script>
-<script src="transit.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="firebase-config.js?v=27"></script>
+<script src="sync.js?v=27"></script>
+<script src="vendor/leaflet.js?v=27"></script>
+<script src="vendor/maplibre-gl.js?v=27"></script>
+<script src="vendor/leaflet-maplibre-gl.js?v=27"></script>
+<script src="transit.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

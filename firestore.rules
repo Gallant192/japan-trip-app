@@ -5,8 +5,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function okCode(c) { return c.matches('^[a-z0-9]{16}$'); }
     function okHotel(h) {
-      return h == null || (h is map && h.keys().hasOnly(['lat','lng','a'])
-        && h.lat is number && h.lng is number && h.a is string && h.a.size() <= 80);
+      return h == null || (h is map && h.keys().hasOnly(['lat','lng','a','ad'])
+        && h.lat is number && h.lng is number && h.a is string && h.a.size() <= 80
+        && (!('ad' in h) || (h.ad is string && h.ad.size() <= 200)));
     }
     function okHotels(d) {
       return !('hotels' in d) || (d.hotels is map && d.hotels.keys().hasOnly(['tokyo','kyoto'])

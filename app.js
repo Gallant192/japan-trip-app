@@ -134,8 +134,23 @@ const pk=p=>p.id?"u:"+p.id:p.n;
 const others=()=>people.filter(p=>p.id!==ME);
 const favBy=p=>{const n=pk(p);return (myFav[n]?["You"]:[]).concat(others().filter(p=>(p.fav||[]).includes(n)).map(p=>p.name||"Someone"))};
 const seenBy=p=>{const n=pk(p);return (mySeen[n]?["You"]:[]).concat(others().filter(p=>(p.seen||[]).includes(n)).map(p=>p.name||"Someone"))};
-const hotelFor=k=>(tripData&&tripData.hotels&&tripData.hotels[k])||ls.get("jgh-hotel-"+k,null);
-const origin=k=>{const h=hotelFor(k);return h?{...h,label:"your stay"}:{...D[k].center,label:D[k].center.n}};
+// A stay's address can sit on this phone only (jgh-hoteladdr-*) until the trip's rules accept the "ad" field.
+const hotelFor=k=>{const h=(tripData&&tripData.hotels&&tripData.hotels[k])||ls.get("jgh-hotel-"+k,null);if(!h)return null;const ad=h.ad||ls.get("jgh-hoteladdr-"+k,"");return ad?{...h,ad}:h};
+// Osaka and Nara are day trips from the Kyoto stay.
+const STAY={tokyo:"tokyo",kyoto:"kyoto",osaka:"kyoto",nara:"kyoto"};
+const stayFor=k=>STAY[k]?hotelFor(STAY[k]):null;
+const origin=k=>{const h=stayFor(k);return h?{...h,label:STAY[k]===k?"stay":D[STAY[k]].name+" stay",stay:true}:{...D[k].center,label:D[k].center.n}};
+const inJapan=l=>l&&l.lat>20&&l.lat<50&&l.lng>120&&l.lng<150;
+// Rough door-to-door guess from straight-line distance. Google Maps has the real times (routeUrl()).
+function est(a,b){
+  const d=km(a,b);
+  if(d<=1.3)return{d,walk:true,min:Math.max(1,Math.round(d*1.3/4.8*60))};
+  const m=d<=15?10+d*2.4:46+(d-15)*0.9;
+  return{d,walk:false,min:Math.round(m/5)*5};
+}
+const durTxt=m=>m<60?m+" min":Math.floor(m/60)+" hr"+(m%60?" "+m%60+" min":"");
+const estTxt=e=>`${e.d<1?Math.round(e.d*1000/10)*10+" m":e.d.toFixed(1)+" km"} · ~${durTxt(e.min)} ${e.walk?"walk":"by train"}`;
+const routeUrl=(a,b,walk)=>`https://www.google.com/maps/dir/?api=1&origin=${a.lat},${a.lng}&destination=${b.lat},${b.lng}&travelmode=${walk?"walking":"transit"}`;
 const tms=x=>x&&x.toMillis?x.toMillis():Date.now();
 const CITIES=["tokyo","kyoto","osaka","nara"];
 const EVC=["tokyo","kyoto"]; // calendar events keep city tokyo/kyoto/other (Osaka and Nara events are "other")
@@ -243,13 +258,14 @@ document.addEventListener("click",e=>{
   else{const n=b.dataset.ovl;o.off=o.off.includes(n)?o.off.filter(x=>x!==n):[...o.off,n]}
   setOv(k,o);applyOv(k);
 });
+const stayPop=(h,mode)=>`<b>${esc(h.a||"Your stay")}</b>${h.ad?`<div class="meta" style="margin-top:4px">${esc(h.ad)}</div>`:""}<a class="btn go" style="min-height:36px;margin-top:8px" href="${dir(h,mode)}" target="_blank" rel="noopener">Directions to your stay</a>`;
 function initMap(key,list,keepView){
   const el=document.getElementById("lmap");if(!el||!window.L)return;
   let view=null;if(LM){if(keepView&&LMkey===key)view={c:LM.getCenter(),z:LM.getZoom()};LM.remove();LM=null}
   LM=L.map(el,{zoomSnap:0.5,tap:true,attributionControl:false});LMkey=key;miniCredit(LM);
   addBase(LM);
   const h=hotelFor(key),pts=[];
-  if(h){L.marker([h.lat,h.lng],{icon:hotelIcon(),title:"Your stay",zIndexOffset:-100}).addTo(LM);pts.push([h.lat,h.lng])}
+  if(h){L.marker([h.lat,h.lng],{icon:hotelIcon(),title:"Your stay",zIndexOffset:-100}).bindPopup(stayPop(h,D[key].mode),{maxWidth:260}).addTo(LM);pts.push([h.lat,h.lng])}
   list.forEach(p=>{L.marker([p.lat,p.lng],{icon:pinIcon(p,p._i),title:p.n,keyboard:true}).on("click",()=>showCard(p._i)).addTo(LM);pts.push([p.lat,p.lng])});
   const fit=()=>{if(pts.length>1)LM.fitBounds(pts,{padding:[30,30],maxZoom:16});else if(pts.length)LM.setView(pts[0],15);else LM.setView([D[key].center.lat,D[key].center.lng],13)};
   if(view)LM.setView(view.c,view.z,{animate:false});else fit();
@@ -265,10 +281,16 @@ function initMap(key,list,keepView){
   OV=null;applyOv(key);
   LM.on("click",hideCard);
 }
+// "2.3 km · ~20 min by train from your stay", linked to the route in Google Maps.
+function distHTML(o,p){
+  if(!o.stay)return `<span class="dist">${km(o,p).toFixed(1)} km</span> from ${esc(o.label)}`;
+  const e=est(o,p);return `<a class="dist rt" href="${routeUrl(o,p,e.walk)}" target="_blank" rel="noopener" title="Rough guess. Tap for the real route">${estTxt(e)}</a> from ${esc(o.label)}`;
+}
+const fromStay=(o,p)=>o.stay?`<a class="btn alt" href="${routeUrl(o,p,est(o,p).walk)}" target="_blank" rel="noopener">From stay</a>`:"";
 function showCard(i){
   const c=D[curKey],p=placesOf(curKey)[i],m=document.getElementById("mcard");if(!m)return;
   const o=origin(curKey);
-  m.innerHTML=`<div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div><b><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></b><div class="meta">${catTag(p.c)} · ${km(o,p).toFixed(1)} km from ${esc(o.label)}${p.h?" · "+esc(p.h):""}</div>${whoLine(p)}</div>${starBtn(p,"sm")}<button class="x" aria-label="Close">×</button></div><div class="acts"><a class="btn go" href="${dir(p,c.mode)}" target="_blank" rel="noopener">Directions</a><button class="btn alt" data-more="${i}">Details</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button></div>`;
+  m.innerHTML=`<div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div><b><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></b><div class="meta">${catTag(p.c)} · ${distHTML(o,p)}${p.h?" · "+esc(p.h):""}</div>${whoLine(p)}</div>${starBtn(p,"sm")}<button class="x" aria-label="Close">×</button></div><div class="acts"><a class="btn go" href="${dir(p,c.mode)}" target="_blank" rel="noopener">Directions</a>${fromStay(o,p)}<button class="btn alt" data-more="${i}">Details</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button></div>`;
   m.hidden=false;m.dataset.i=i;
   m.querySelector(".x").onclick=hideCard;m.querySelector("[data-more]").onclick=()=>jump(i);
 }
@@ -290,9 +312,9 @@ function placesHTML(key){
   o+=`<div class="cards">`+vis.map(({p,i})=>{
     const sn=!!mySeen[pk(p)];
     const info=!!(p.d||p.a||p.h),op=info&&openInfo.has(pk(p));
-    return `<article class="card${info?" fold":""}${op?" open":""}" id="c-${key}-${i}"${info?` data-fold="${esc(pk(p))}"`:""}><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${catTag(p.c)}</span><span class="meta"> · <span class="dist">${km(o0,p).toFixed(1)} km</span> from ${esc(o0.label)}</span>${whoLine(p)}</div><div class="side">${starBtn(p)}${info?`<button class="chev" aria-expanded="${op}" aria-controls="i-${key}-${i}" aria-label="About ${esc(p.n)}"></button>`:""}</div></div>
+    return `<article class="card${info?" fold":""}${op?" open":""}" id="c-${key}-${i}"${info?` data-fold="${esc(pk(p))}"`:""}><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${catTag(p.c)}</span><div class="meta" style="margin-top:4px">${distHTML(o0,p)}</div>${whoLine(p)}</div><div class="side">${starBtn(p)}${info?`<button class="chev" aria-expanded="${op}" aria-controls="i-${key}-${i}" aria-label="About ${esc(p.n)}"></button>`:""}</div></div>
     ${info?`<div class="info" id="i-${key}-${i}"${op?"":" hidden"}>${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div></div>`:""}
-    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a><button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt.fav&&!list.some(p=>favBy(p).length)?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing matches these filters."}</p>`)+`</div>`;
+    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a>${fromStay(o0,p)}<button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt.fav&&!list.some(p=>favBy(p).length)?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing matches these filters."}</p>`)+`</div>`;
   return o;
 }
 
@@ -304,8 +326,8 @@ function cityView(key){
      if(t==="metro")return transitHTML(key);
      if(t==="map")return `<div class="mapbox"><div id="lmap"></div><div class="mcard" id="mcard" hidden></div></div>${ovHTML(key)}${placesHTML(key)}`;
      if(t==="places")return placesHTML(key);
-     const h=hotelFor(key);
-     return `<div class="sec"><h2>${esc(c.name)} tips</h2><ul class="list">${c.tips.map(x=>`<li><b>${esc(x[0])}</b>${esc(x[1])}</li>`).join("")}</ul><h2>Your stay</h2><ul class="list"><li>${h?`<b>${esc(h.a||"Your stay")}</b><a class="btn go" style="margin-top:8px" href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=${c.mode}" target="_blank" rel="noopener">Directions back to your stay</a>`:`<b>Not set yet</b>Add it under Other → Trip to see distances from your stay and a way back.`}</li></ul></div>`;
+     const h=stayFor(key),sk=STAY[key],away=sk&&sk!==key;
+     return `<div class="sec"><h2>${esc(c.name)} tips</h2><ul class="list">${c.tips.map(x=>`<li><b>${esc(x[0])}</b>${esc(x[1])}</li>`).join("")}</ul><h2>${away?"Your "+D[sk].name+" stay":"Your stay"}</h2><ul class="list"><li>${h?`<b>${esc(h.a||"Your stay")}</b>${h.ad?`<span style="display:block">${esc(h.ad)}</span>`:""}${away?`<span class="meta" style="display:block">${estTxt(est(h,c.center))} to ${esc(c.center.n)}</span>`:""}<a class="btn go" style="margin-top:8px" href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}&travelmode=${away?"transit":c.mode}" target="_blank" rel="noopener">Directions back to your stay</a>`:`<b>Not set yet</b>Add it under Other → Trip to see distances from your stay and a way back.`}</li></ul></div>`;
    },
    after(t,keep){if(t==="metro")initTransit(key);if(t==="map"){const f=getF(key);initMap(key,placesOf(key).map((p,i)=>({...p,_i:i})).filter(p=>pass(p,f)),keep)}}
   };
@@ -338,8 +360,9 @@ function tripHTML(){
       ${tripMsg?`<p class="ok">${esc(tripMsg)}</p>`:""}</div>`;
   }
   ["tokyo","kyoto"].forEach(k=>{const h=hotelFor(k);
-    o+=`<div class="box"><h3>${D[k].name} stay</h3><div class="meta">${h?`${esc(h.a||"Set")} · ${h.lat.toFixed(5)}, ${h.lng.toFixed(5)}`:"Not set"}</div>
+    o+=`<div class="box"><h3>${D[k].name} stay</h3><div class="meta">${h?`${esc(h.a||"Set")}${h.ad?" · "+esc(h.ad):""} · ${h.lat.toFixed(5)}, ${h.lng.toFixed(5)}`:"Not set"}</div>
       <label for="hl-${k}">Name or note</label><input id="hl-${k}" maxlength="80" placeholder="e.g. Hotel name" value="${esc(h&&h.a||"")}">
+      <label for="ha-${k}">Address</label><input id="ha-${k}" maxlength="200" placeholder="Street address" value="${esc(h&&h.ad||"")}">
       <label for="hp-${k}">Location</label><input id="hp-${k}" placeholder="Google Maps link or 35.68, 139.76">
       <div class="acts"><button class="btn go" data-hotel="${k}">Save</button><button class="btn alt" data-here="${k}">Use where I am now</button>${h?`<button class="btn alt" data-unhotel="${k}">Clear</button>`:""}</div>
       <p class="note">${trip?"Shared with everyone in the trip.":"Saved on this phone."} Short maps.app.goo.gl links don't work here: open the place in Google Maps on a computer and copy the long link, or long-press the spot in Google Maps and copy the numbers.</p></div>`});
@@ -368,7 +391,11 @@ async function tripAction(a){
   if(a==="leave"){if(!confirm("Leave this shared trip on this phone?"))return;trip=null;ls.del("jgh-trip");connect();draw();return}
 }
 function setHotel(k,h){
-  if(trip&&SYNC){TripSync.setHotel(trip.code,k,h).catch(e=>{syncErr=e.message;redraw()});tripData={...(tripData||{}),hotels:{...((tripData||{}).hotels||{}),[k]:h}}}
+  if(h&&h.ad)ls.set("jgh-hoteladdr-"+k,h.ad);else ls.del("jgh-hoteladdr-"+k);
+  if(trip&&SYNC){TripSync.setHotel(trip.code,k,h).catch(e=>{
+      // Until the rules allow "ad", save the shared part without it; the address stays on this phone.
+      if(h&&h.ad&&/permission/i.test(e.message)){const {ad,...rest}=h;TripSync.setHotel(trip.code,k,rest).catch(e2=>{syncErr=e2.message;redraw()});return}
+      syncErr=e.message;redraw()});tripData={...(tripData||{}),hotels:{...((tripData||{}).hotels||{}),[k]:h}}}
   if(h)ls.set("jgh-hotel-"+k,h);else ls.del("jgh-hotel-"+k);
   draw();
 }
@@ -575,12 +602,38 @@ const CITY_NAME={tokyo:"Tokyo",kyoto:"Kyoto",osaka:"Osaka",nara:"Nara",other:"El
 function findPlace(ref){for(const k of CITIES){const l=placesOf(k),i=l.findIndex(p=>pk(p)===ref);if(i>=0)return{k,i,p:l[i]}}return null}
 function evLoc(ev){
   const f=ev.place?findPlace(ev.place):null;
-  if(f)return{name:f.p.n,lat:f.p.lat,lng:f.p.lng,link:look(f.p),k:f.k,i:f.i,c:f.p.c};
+  if(f)return{name:f.p.n,lat:f.p.lat,lng:f.p.lng,link:look(f.p),k:f.k,i:f.i,c:f.p.c,d:f.p.d||"",a:f.p.a||"",h:f.p.h||""};
   if(ev.lat!=null)return{name:ev.ln||ev.a||"Location",lat:ev.lat,lng:ev.lng,link:ev.link||`https://www.google.com/maps/search/?api=1&query=${ev.lat},${ev.lng}`};
   return null;
 }
 
 const FUN=["#ff6b8b","#ff9f43","#2ec4b6","#4d96ff","#9b5de5","#f15bb5","#00a6c7","#e2412c","#3bb273","#ff7a59"];
+/* Travel between plans: each timed plan with a place links to the next one that day, starting and ending at the stay. */
+const WALK_SVG=`<svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4" r="2" fill="currentColor"/><path d="M10 21l2-6 3 3v3M9 12l2-4 4 1 2 3M11 8l-1 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const RIDE_SVG=`<svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 10h14" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="13.5" r="1.3" fill="currentColor"/><circle cx="15" cy="13.5" r="1.3" fill="currentColor"/><path d="M8 17l-2.5 4M16 17l2.5 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+const evEnd=e=>{const s=toMin(e.time);let en=e.end?toMin(e.end):s+60;return en<=s?s+60:en};
+function legsFor(d){
+  const timed=evsOn(d).filter(e=>e.time),list=timed.sort((a,b)=>a.time.localeCompare(b.time)).map(e=>({e,L:evLoc(e)})).filter(x=>x.L);
+  if(!list.length)return[];
+  const cityK=L=>L.k||nearestCity(L),first=list[0].L,last=list[list.length-1].L;
+  const h0=stayFor(cityK(first)),h1=stayFor(cityK(last)),out=[];
+  const leg=(a,b,an,bn,o)=>{const x=est(a,b);if(x.d<0.05)return;out.push({an,bn,x,url:routeUrl(a,b,x.walk),...o})};
+  if(h0)leg(h0,first,"Your stay",first.name,{to:list[0].e.id,start:true});
+  for(let i=1;i<list.length;i++){const p=list[i-1],n=list[i],gap=toMin(n.e.time)-evEnd(p.e);
+    // Free time = from the last thing that ends before this starts (a plan without a place counts too).
+    const st=toMin(n.e.time),busy=Math.max(evEnd(p.e),...timed.filter(e=>e!==n.e&&toMin(e.time)<st).map(e=>Math.min(evEnd(e),st)));
+    leg(p.L,n.L,p.L.name,n.L.name,{to:n.e.id,from:p.e.id,gap:Math.min(gap,st-busy)})}
+  if(h1)leg(last,h1,last.name,"Your stay",{from:list[list.length-1].e.id,end:true});
+  return out;
+}
+function legHTML(g,cls){
+  const tight=g.gap!=null&&g.gap>=0&&g.x.min>g.gap;
+  return `<a class="leg${tight?" tight":""}${cls?" "+cls:""}" href="${g.url}" target="_blank" rel="noopener">${g.x.walk?WALK_SVG:RIDE_SVG}<span><b>${esc(g.an)} → ${esc(g.bn)}</b><small>${estTxt(g.x)}${tight?` · only ${g.gap} min between`:g.gap!=null&&g.gap>0?` · ${durTxt(g.gap)} free`:""}</small></span><i>Route</i></a>`;
+}
+function legsHTML(d){
+  const l=legsFor(d);if(!l.length)return"";
+  return `<div class="legs"><h3>Getting around</h3>${l.map(g=>legHTML(g)).join("")}<p class="note">Times are rough guesses from distance. Tap a row for the real route in Google Maps.</p></div>`;
+}
 function evColor(ev){const L=evLoc(ev);if(L&&L.c&&CC[L.c])return CC[L.c];let h=0;for(const ch of ev.title||"")h=(h*31+ch.charCodeAt(0))>>>0;return FUN[h%FUN.length]}
 
 // Trip countdown / day number, from the first planned day.
@@ -643,11 +696,13 @@ function stripHTML(sel){
 function listHTML(){
   const today=todayJP(),list=[...events].sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||""));
   if(!list.length)return `<div class="box"><p class="note">No plans yet. Tap ＋ Add, or ＋ Calendar on any place.</p></div>`;
-  let day="",o=`<div class="agenda">`;
-  list.forEach(ev=>{if(ev.date!==day){if(day)o+=`</div>`;day=ev.date;o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}" id="ld-${ev.date}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
+  let day="",o=`<div class="agenda">`,legs=[];
+  const endLeg=()=>{const g=legs.find(g=>g.end);if(g)o+=legHTML(g,"in")};
+  list.forEach(ev=>{if(ev.date!==day){if(day){endLeg();o+=`</div>`}day=ev.date;legs=legsFor(day);o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}" id="ld-${ev.date}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
+    legs.filter(g=>g.to===ev.id).forEach(g=>o+=legHTML(g,"in"));
     const L=evLoc(ev),c=evColor(ev);
-    o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end)):""):"All day"}${L?" · "+esc(L.name):""}</small></span></button>`});
-  return o+`</div></div>`;
+    o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end)):""):"All day"}${L?" · "+esc(L.name):""}</small>${L&&L.d?`<small class="evd2">${esc(L.d)}</small>`:""}</span></button>`});
+  endLeg();return o+`</div></div>`;
 }
 function calHTML(mode){
   if(!SYNC||!trip)return `<div class="box"><h3>Shared calendar</h3><p class="note">Join the shared trip first (Other → Trip), so everyone sees the same plans.</p><div class="acts"><button class="btn go" data-ap="trip">Go to Trip</button></div></div>`;
@@ -656,7 +711,7 @@ function calHTML(mode){
   if(mode==="week"){const ws=weekStart(sel),days=[...Array(7)].map((_,i)=>addDays(ws,i));
     return calNav(`${fmtShort(ws,{month:"short",day:"numeric"})} – ${fmtShort(days[6],{month:days[6].slice(5,7)!==ws.slice(5,7)?"short":undefined,day:"numeric"})}`,tripDayLabel(sel))+gridHTML(days,true)}
   if(mode==="list")return `<div class="cnav2"><span class="note" style="flex:1">Every plan · Japan time</span><button class="btn go" data-ev-new="">＋ Add</button></div>`+listHTML();
-  return calNav(fmtDay(sel),tripDayLabel(sel))+stripHTML(sel)+gridHTML([sel],false);
+  return calNav(fmtDay(sel),tripDayLabel(sel))+stripHTML(sel)+gridHTML([sel],false)+legsHTML(sel);
 }
 const calView={
   tabs:[["day","Day"],["week","Week"],["list","List"]],
@@ -685,7 +740,13 @@ function openEvDetail(id){
   const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",ev.title);
   el.innerHTML=`<div class="sheet-in evd" style="--c:${c}"><div class="row"><h2 style="flex:1">${esc(ev.title)}</h2><button class="x" data-evf="close" aria-label="Close">×</button></div>
     <p class="when">${esc(fmtDay(ev.date))} · ${ev.time?esc(fmtTime(ev.time))+(ev.end?" – "+esc(fmtTime(ev.end)):""):"All day"}</p>
-    ${L?`<p>📍 <a class="nlink" href="${L.link}" target="_blank" rel="noopener">${esc(L.name)}</a></p>`:""}${ev.d?`<p>${esc(ev.d)}</p>`:""}
+    ${L?`<p>📍 <a class="nlink" href="${L.link}" target="_blank" rel="noopener">${esc(L.name)}</a></p>`:""}
+    ${L&&L.d?`<p class="pdesc">${esc(L.d)}</p>`:""}${L&&(L.a||L.h)?`<div class="meta">${L.a?esc(L.a):""}${L.a&&L.h?"<br>":""}${L.h?"Hours: "+esc(L.h):""}</div>`:""}
+    ${ev.d?`<p><b>Note:</b> ${esc(ev.d)}</p>`:""}
+    ${(()=>{const g=ev.time?legsFor(ev.date).filter(g=>g.to===ev.id||(g.end&&g.from===ev.id)):[];
+      const h=L&&stayFor(L.k||nearestCity(L)),fromStay=h&&!g.some(x=>x.start)?{an:"Your stay",bn:L.name,x:est(h,L),url:routeUrl(h,L,est(h,L).walk)}:null;
+      const all=[...g.filter(x=>!x.end),...(fromStay&&fromStay.x.d>=0.05?[fromStay]:[]),...g.filter(x=>x.end)];
+      return all.length?`<div class="legs in"><h3>Getting there</h3>${all.map(x=>legHTML(x)).join("")}</div>`:""})()}
     <div class="who">➕ Added by ${mine?"you":esc(ev.by||"someone")}</div>
     <div class="acts">${L?`<a class="btn go" href="${dir(L,"transit")}" target="_blank" rel="noopener">Directions</a>`:""}${L&&L.k?`<button class="btn alt" data-ev-show="${L.k}:${L.i}">On the map</button>`:""}${mine?`<button class="btn alt" data-ev-edit="${esc(ev.id)}">Edit</button><button class="btn alt" data-ev-del="${esc(ev.id)}">Remove</button>`:""}</div></div>`;
   document.body.appendChild(el);document.body.style.overflow="hidden";EV={el,detail:true};
@@ -716,7 +777,7 @@ function openEv(pre){
   <div class="g3"><div><label for="ev-date">Day</label><input id="ev-date" type="date" value="${esc(day)}"></div>
   <div><label for="ev-time">Starts</label><input id="ev-time" type="time" value="${esc(v.time||"")}"></div>
   <div><label for="ev-end">Ends</label><input id="ev-end" type="time" value="${esc(v.end||"")}"></div></div>
-  <label for="ev-place">Where</label><select id="ev-place"><option value="">No location</option>${placeOptions(custom?"":(v.place||""))}<option value="__other"${custom?" selected":""}>Somewhere else…</option></select>
+  <label for="ev-place">Where</label><select id="ev-place"><option value="">No location</option>${placeOptions(custom?"":(v.place||""))}<option value="__other"${custom?" selected":""}>Somewhere else…</option></select><p id="ev-pd" class="note pdesc"></p>
   <div id="ev-other"${custom?"":" hidden"}><label for="ev-q">Paste a Maps link or type a place name</label><div class="filterbar" style="margin:0"><input id="ev-q" value="${esc(custom?(ex.ln||""):"")}"><button class="btn alt" data-evf="find">Find</button></div><p id="ev-msg" class="note">${custom?"📍 "+esc(ex.ln||ex.a||"Set"):""}</p></div>
   <label for="ev-note">Note (optional)</label><input id="ev-note" maxlength="300" value="${esc(v.d||"")}" placeholder="Reservation number, who's going…">
   <div class="acts"><button class="btn go" id="ev-save" data-evf="save">${ex?"Save changes":"Add for everyone"}</button></div>
@@ -724,7 +785,9 @@ function openEv(pre){
   document.body.appendChild(el);document.body.style.overflow="hidden";
   EV={el,id:ex&&ex.id,e:ex&&ex.e||"",loc:custom?{lat:ex.lat,lng:ex.lng,ln:ex.ln||"",a:ex.a||"",link:ex.link||""}:null};
   el.addEventListener("click",e=>{if(e.target===el){closeEv();return}const b=e.target.closest("[data-evf]");if(b)evAction(b.dataset.evf)});
-  el.addEventListener("change",e=>{if(e.target.id==="ev-place"){el.querySelector("#ev-other").hidden=e.target.value!=="__other"}});
+  // Show the place's description under the picker; it also shows on the plan itself.
+  const pd=()=>{const f=findPlace(el.querySelector("#ev-place").value),b=el.querySelector("#ev-pd");b.textContent=f&&f.p.d?f.p.d:"";b.hidden=!b.textContent};pd();
+  el.addEventListener("change",e=>{if(e.target.id==="ev-place"){el.querySelector("#ev-other").hidden=e.target.value!=="__other";pd()}});
   el.addEventListener("keydown",e=>{if(e.key==="Escape")closeEv()});
   el.querySelector("#ev-title").focus();
 }
@@ -833,9 +896,13 @@ document.getElementById("view").addEventListener("click",e=>{
   const ac=e.target.closest("[data-act]");if(ac){tripAction(ac.dataset.act);return}
   const hs=e.target.closest("[data-hotel]");if(hs){const k=hs.dataset.hotel,v=document.getElementById("hp-"+k).value,l=document.getElementById("hl-"+k).value.trim(),old=hotelFor(k);
     const loc=v.trim()?parseLoc(v):old;if(!loc){alert(v.trim()?"Couldn't read a location in Japan from that. Paste a long Google Maps link or numbers like 35.68, 139.76.":"Add a location first.");return}
-    setHotel(k,{lat:loc.lat,lng:loc.lng,a:l||"Your stay"});return}
+    const ad=document.getElementById("ha-"+k).value.trim().slice(0,200);
+    setHotel(k,{lat:loc.lat,lng:loc.lng,a:l||"Your stay",...(ad?{ad}:{})});return}
   const hh=e.target.closest("[data-here]");if(hh){const k=hh.dataset.here;
-    navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const l=document.getElementById("hl-"+k);setHotel(k,{lat:p.coords.latitude,lng:p.coords.longitude,a:(l&&l.value.trim())||"Your stay"})},err=>alert("Couldn't get your location: "+err.message),{enableHighAccuracy:true,timeout:15000}):alert("Location isn't available on this device.");return}
+    navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{const l=document.getElementById("hl-"+k),loc={lat:p.coords.latitude,lng:p.coords.longitude};
+      if(!inJapan(loc)){alert("You're not in Japan right now, so this would put the stay in the wrong place. Paste a Google Maps link or the numbers instead.");return}
+      if(!confirm("Set the "+D[k].name+" stay to where you are now"+(trip?" for everyone":"")+"?"))return;
+      const old=hotelFor(k),ad=(document.getElementById("ha-"+k)||{}).value;setHotel(k,{...loc,a:(l&&l.value.trim())||"Your stay",...(ad&&ad.trim()?{ad:ad.trim().slice(0,200)}:{})})},err=>alert("Couldn't get your location: "+err.message),{enableHighAccuracy:true,timeout:15000}):alert("Location isn't available on this device.");return}
   const uh=e.target.closest("[data-unhotel]");if(uh){if(confirm("Clear this stay"+(trip?" for everyone in the trip":"")+"?"))setHotel(uh.dataset.unhotel,null);return}
 });
 panel.addEventListener("click",e=>{
