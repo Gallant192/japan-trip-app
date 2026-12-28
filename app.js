@@ -618,17 +618,56 @@ function legsFor(d){
   const cityK=L=>L.k||nearestCity(L),first=list[0].L,last=list[list.length-1].L;
   const h0=stayFor(cityK(first)),h1=stayFor(cityK(last)),out=[];
   const leg=(a,b,an,bn,o)=>{const x=est(a,b);if(x.d<0.05)return;out.push({an,bn,x,url:routeUrl(a,b,x.walk),...o})};
-  if(h0)leg(h0,first,"Your stay",first.name,{to:list[0].e.id,start:true});
+  if(h0)leg(h0,first,"Your stay",first.name,{to:list[0].e.id,start:true,at:toMin(list[0].e.time)-22});
   for(let i=1;i<list.length;i++){const p=list[i-1],n=list[i],gap=toMin(n.e.time)-evEnd(p.e);
     // Free time = from the last thing that ends before this starts (a plan without a place counts too).
     const st=toMin(n.e.time),busy=Math.max(evEnd(p.e),...timed.filter(e=>e!==n.e&&toMin(e.time)<st).map(e=>Math.min(evEnd(e),st)));
-    leg(p.L,n.L,p.L.name,n.L.name,{to:n.e.id,from:p.e.id,gap:Math.min(gap,st-busy)})}
-  if(h1)leg(last,h1,last.name,"Your stay",{from:list[list.length-1].e.id,end:true});
+    leg(p.L,n.L,p.L.name,n.L.name,{to:n.e.id,from:p.e.id,gap:Math.min(gap,st-busy),at:st-busy>0?(st+busy)/2:st})}
+  if(h1)leg(last,h1,last.name,"Your stay",{from:list[list.length-1].e.id,end:true,at:evEnd(list[list.length-1].e)+22});
   return out;
 }
 function legHTML(g,cls){
   const tight=g.gap!=null&&g.gap>=0&&g.x.min>g.gap;
   return `<a class="leg${tight?" tight":""}${cls?" "+cls:""}" href="${g.url}" target="_blank" rel="noopener">${g.x.walk?WALK_SVG:RIDE_SVG}<span><b>${esc(g.an)} → ${esc(g.bn)}</b><small>${estTxt(g.x)}${tight?` · only ${g.gap} min between`:g.gap!=null&&g.gap>0?` · ${durTxt(g.gap)} free`:""}</small></span><i>Route</i></a>`;
+}
+const isTight=g=>g.gap!=null&&g.gap>=0&&g.x.min>g.gap;
+const tagTitle=g=>`${g.an} → ${g.bn}: ${estTxt(g.x)}${isTight(g)?`, only ${g.gap} min between`:""}. Tap for the route.`;
+function legTag(g,style){
+  return `<a class="ltag${isTight(g)?" tight":""}" href="${g.url}" target="_blank" rel="noopener" title="${esc(tagTitle(g))}" aria-label="${esc(tagTitle(g))}"${style?` style="${style}"`:""}>${g.x.walk?WALK_SVG:RIDE_SVG}<b>${esc(durTxt(g.x.min).replace(" hr","h").replace(" min","m"))}</b></a>`;
+}
+function legRow(g){
+  return `<div class="lrow"><a class="ltag wide${isTight(g)?" tight":""}" href="${g.url}" target="_blank" rel="noopener" aria-label="${esc(tagTitle(g))}">${g.x.walk?WALK_SVG:RIDE_SVG}<b>~${esc(durTxt(g.x.min))}</b><small>${g.x.walk?"walk":"train"} · ${g.x.d<1?Math.round(g.x.d*100)*10+" m":g.x.d.toFixed(1)+" km"}${g.start?" from stay":g.end?" back to stay":""}${isTight(g)?` · only ${g.gap} min`:""}</small></a></div>`;
+}
+/* Mini map under the Day view: the day's plans in order, joined by the legs (walk dashed, train solid). */
+let DM=null;
+function dayStops(d){
+  const list=evsOn(d).filter(e=>e.time).sort((a,b)=>a.time.localeCompare(b.time)).map(e=>({e,L:evLoc(e)})).filter(x=>x.L);
+  if(!list.length)return null;
+  const ck=L=>L.k||nearestCity(L),h0=stayFor(ck(list[0].L)),h1=stayFor(ck(list[list.length-1].L));
+  return{list,h0,h1};
+}
+function dayMapHTML(d){
+  const s=dayStops(d);if(!s)return"";
+  const pts=[s.h0,...s.list.map(x=>x.L),s.h1].filter(Boolean),url="https://www.google.com/maps/dir/"+pts.map(p=>p.lat+","+p.lng).join("/");
+  return `<div class="daymap"><h3>Day route</h3><div class="mapbox dbox"><div id="dmap"></div></div>
+  <div class="acts"><a class="btn alt" href="${url}" target="_blank" rel="noopener">Whole day in Google Maps</a></div>
+  <p class="note" style="font-size:12.5px">Lines join the stops in order (dashed: walk, solid: train). They're straight lines, not the exact streets.</p></div>`;
+}
+function initDayMap(d){
+  if(DM){try{DM.remove()}catch(e){}DM=null}
+  const el=document.getElementById("dmap"),s=dayStops(d);if(!el||!window.L||!s)return;
+  const me=DM=L.map(el,{zoomSnap:.5,attributionControl:false,scrollWheelZoom:false});miniCredit(me);addBase(me,()=>DM===me);
+  const ink=getComputedStyle(document.documentElement).getPropertyValue("--ink").trim()||"#1d2a52",all=[];
+  legsFor(d).forEach(g=>{const a=g.start?s.h0:s.list.find(x=>x.e.id===g.from).L,b=g.end?s.h1:s.list.find(x=>x.e.id===g.to).L;
+    L.polyline([[a.lat,a.lng],[b.lat,b.lng]],{color:"#fff",weight:7,opacity:.9,interactive:false}).addTo(me);
+    L.polyline([[a.lat,a.lng],[b.lat,b.lng]],{color:isTight(g)?"#e2412c":ink,weight:4,dashArray:g.x.walk?"2 8":null,lineCap:"round"}).bindTooltip(estTxt(g.x),{sticky:true}).addTo(me)});
+  const hs=[...new Set([s.h0,s.h1].filter(Boolean))];
+  hs.forEach(h=>{L.marker([h.lat,h.lng],{icon:hotelIcon(),title:"Your stay",zIndexOffset:-100}).bindPopup(stayPop(h,"transit"),{maxWidth:260}).addTo(me);all.push([h.lat,h.lng])});
+  s.list.forEach((x,i)=>{const c=evColor(x.e);
+    L.marker([x.L.lat,x.L.lng],{icon:L.divIcon({className:"dpin",iconSize:[28,28],iconAnchor:[14,14],html:`<span style="background:${c};color:${textOn(c)}">${i+1}</span>`}),title:x.e.title})
+      .bindPopup(`<b>${i+1}. ${esc(x.e.title)}</b><div class="meta">${esc(fmtTime(x.e.time))}${x.e.end?"–"+esc(fmtTime(x.e.end)):""} · ${esc(x.L.name)}</div><button class="btn alt" style="min-height:36px;margin-top:8px" data-ev-open="${esc(x.e.id)}">Details</button>`,{maxWidth:260}).addTo(me);
+    all.push([x.L.lat,x.L.lng])});
+  if(all.length>1)me.fitBounds(all,{padding:[28,28],maxZoom:16});else me.setView(all[0],15);
 }
 function legsHTML(d){
   const l=legsFor(d);if(!l.length)return"";
@@ -678,9 +717,11 @@ function gridHTML(days,compact){
   o+=`</div>`;
   days.forEach(d=>{
     o+=`<div class="cg-col${d===today?" today":""}" data-cal-slot="${d}">`;
+    const W=compact?"100%":"(100% - var(--gut))";
     layout(evsOn(d)).forEach(g=>{const e=g.ev,c=evColor(e),top=(g.s/60-h0)*H,ht=Math.max((g.en-g.s)/60*H-3,compact?22:28),L=evLoc(e);
-      o+=`<button class="blk" data-ev-open="${esc(e.id)}" style="top:${top}px;height:${ht}px;left:calc(${g.col}*100%/${g.n} + 2px);width:calc(100%/${g.n} - 4px);--c:${c};color:${textOn(c)}">
+      o+=`<button class="blk" data-ev-open="${esc(e.id)}" style="top:${top}px;height:${ht}px;left:calc(${g.col}*${W}/${g.n} + 2px);width:calc(${W}/${g.n} - 4px);--c:${c};color:${textOn(c)}">
         <span class="bt">${esc(e.title)}</span>${compact?"":`<span class="bm">${esc(fmtTime(e.time))}${e.end?"–"+esc(fmtTime(e.end)):""}${L?" · "+esc(L.name):""}</span>`}</button>`});
+    if(!compact){const max=(h1-h0)*H;legsFor(d).forEach(g=>{const y=Math.min(Math.max((g.at/60-h0)*H,16),max-16);o+=legTag(g,`top:${y}px`)})}
     if(d===today){const m=nowMinJP();if(m>=h0*60&&m<=h1*60)o+=`<div class="now" style="top:${(m/60-h0)*H}px"><i></i></div>`}
     o+=`</div>`});
   return o+`</div></div></div>`;
@@ -697,9 +738,9 @@ function listHTML(){
   const today=todayJP(),list=[...events].sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||""));
   if(!list.length)return `<div class="box"><p class="note">No plans yet. Tap ＋ Add, or ＋ Calendar on any place.</p></div>`;
   let day="",o=`<div class="agenda">`,legs=[];
-  const endLeg=()=>{const g=legs.find(g=>g.end);if(g)o+=legHTML(g,"in")};
+  const endLeg=()=>{const g=legs.find(g=>g.end);if(g)o+=legRow(g)};
   list.forEach(ev=>{if(ev.date!==day){if(day){endLeg();o+=`</div>`}day=ev.date;legs=legsFor(day);o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}" id="ld-${ev.date}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
-    legs.filter(g=>g.to===ev.id).forEach(g=>o+=legHTML(g,"in"));
+    legs.filter(g=>g.to===ev.id).forEach(g=>o+=legRow(g));
     const L=evLoc(ev),c=evColor(ev);
     o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end)):""):"All day"}${L?" · "+esc(L.name):""}</small>${L&&L.d?`<small class="evd2">${esc(L.d)}</small>`:""}</span></button>`});
   endLeg();return o+`</div></div>`;
@@ -711,7 +752,7 @@ function calHTML(mode){
   if(mode==="week"){const ws=weekStart(sel),days=[...Array(7)].map((_,i)=>addDays(ws,i));
     return calNav(`${fmtShort(ws,{month:"short",day:"numeric"})} – ${fmtShort(days[6],{month:days[6].slice(5,7)!==ws.slice(5,7)?"short":undefined,day:"numeric"})}`,tripDayLabel(sel))+gridHTML(days,true)}
   if(mode==="list")return `<div class="cnav2"><span class="note" style="flex:1">Every plan · Japan time</span><button class="btn go" data-ev-new="">＋ Add</button></div>`+listHTML();
-  return calNav(fmtDay(sel),tripDayLabel(sel))+stripHTML(sel)+gridHTML([sel],false)+legsHTML(sel);
+  return calNav(fmtDay(sel),tripDayLabel(sel))+stripHTML(sel)+gridHTML([sel],false)+(legsFor(sel).length?`<p class="note" style="font-size:12.5px">Travel times on the right are rough guesses from distance. Tap one for the real route in Google Maps.</p>`:"")+dayMapHTML(sel);
 }
 const calView={
   tabs:[["day","Day"],["week","Week"],["list","List"]],
@@ -724,6 +765,7 @@ const calView={
       sc.scrollTop=Math.max(0,(first/60-h0)*H)}
     if(t==="list"&&!keep){const el=document.getElementById("ld-"+todayJP())||[...panel.querySelectorAll(".day:not(.past)")][0];el&&el.scrollIntoView({block:"start"})}
     const st=panel.querySelector(".strip .sel");st&&st.scrollIntoView({inline:"center",block:"nearest"});
+    if(t==="day")initDayMap(calSel());else if(DM){try{DM.remove()}catch(e){}DM=null}
   }
 };
 // Swipe left / right on the grid to change day or week.
@@ -837,7 +879,7 @@ function edgeColor(){
   const m=document.querySelector('meta[name="theme-color"]');if(m&&bar&&!bar.startsWith("var"))m.content=bar;
 }
 function show(key){
-  if(!key||!(D[key]||key==="other"||key==="cal")){home.style.display="";view.style.display="none";cur=null;if(LM){LM.remove();LM=null}if(TM){try{TM.remove()}catch(e){}TM=null}edgeColor();return}
+  if(!key||!(D[key]||key==="other"||key==="cal")){home.style.display="";view.style.display="none";cur=null;if(LM){LM.remove();LM=null}if(TM){try{TM.remove()}catch(e){}TM=null}if(DM){try{DM.remove()}catch(e){}DM=null}edgeColor();return}
   curKey=key;cur=key==="other"?otherView:key==="cal"?calView:cityView(key);
   top.style.background=`var(--${key})`;top.style.color=`var(--${key}-ink)`;setTimeout(edgeColor);
   document.getElementById("vtitle").textContent=key==="other"?"Other":key==="cal"?"Calendar":D[key].name;
@@ -884,6 +926,7 @@ document.getElementById("view").addEventListener("click",e=>{
   const cs=e.target.closest("[data-cal-step]");if(cs){calStep(+cs.dataset.calStep);return}
   if(e.target.closest("[data-cal-today]")){setCalDay(todayJP());draw();return}
   const cd=e.target.closest("[data-cal-day]");if(cd){setCalDay(cd.dataset.calDay);if(curTab==="week"){curTab="day";ls.set("jgh-tab-cal","day")}draw();return}
+  if(e.target.closest(".ltag"))return;   // travel tag: just follow the link
   const sl=e.target.closest("[data-cal-slot]");if(sl){const r=sl.getBoundingClientRect(),g=sl.closest(".cg"),H=parseFloat(getComputedStyle(g).getPropertyValue("--H")),
     m=Math.floor(((e.clientY-r.top)/H+ +g.dataset.h0)*2)/2,h=Math.min(23,Math.floor(m)),mm=m%1?"30":"00";openEv({date:sl.dataset.calSlot,time:String(h).padStart(2,"0")+":"+mm});return}
   const ee=e.target.closest("[data-ev-edit]");if(ee){openEv({id:ee.dataset.evEdit});return}
