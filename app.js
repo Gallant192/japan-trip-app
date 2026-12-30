@@ -124,7 +124,8 @@ const rid=n=>{const a="abcdefghijkmnpqrstuvwxyz23456789",b=crypto.getRandomValue
 
 /* ---------- personal + shared state ---------- */
 const ME=ls.get("jgh-me",null)||rid(12);ls.set("jgh-me",ME);
-let myFav=ls.get("jgh-fav",{}),mySeen=ls.get("jgh-seen",{});
+let myFav=ls.get("jgh-fav",{}),mySeen=ls.get("jgh-seen",{}),myGoing=ls.get("jgh-going",{});
+let goingOff=false; // true while the trip's rules don't accept "going" yet: it's kept on this phone
 let trip=ls.get("jgh-trip",null);          // {code,name} once joined
 let tripData=null,people=[],added=[],placesOff=false,events=[],eventsOff=false,pendingCard=null,syncState="",syncErr="";
 let unsubs=[];
@@ -164,8 +165,12 @@ const pass=(p,f)=>(!f.fav||favBy(p).length>0)&&(!f.t.length||f.t.includes(p.c));
 let filtOpen=false;
 
 function saveMine(){
-  ls.set("jgh-fav",myFav);ls.set("jgh-seen",mySeen);
-  if(trip&&SYNC)TripSync.savePerson(trip.code,ME,{name:trip.name,fav:Object.keys(myFav),seen:Object.keys(mySeen)}).catch(e=>{syncErr=e.message;redraw()});
+  ls.set("jgh-fav",myFav);ls.set("jgh-seen",mySeen);ls.set("jgh-going",myGoing);
+  if(!trip||!SYNC)return;
+  const base={name:trip.name,fav:Object.keys(myFav),seen:Object.keys(mySeen)},going=Object.keys(myGoing).filter(id=>events.some(e=>e.id===id)||!events.length).slice(-300);
+  const plain=()=>TripSync.savePerson(trip.code,ME,base).catch(e=>{syncErr=e.message;redraw()});
+  if(goingOff)return plain();
+  TripSync.savePerson(trip.code,ME,{...base,going}).catch(e=>{if(/permission/i.test(e.message)){goingOff=true;redraw();return plain()}syncErr=e.message;redraw()});
 }
 function connect(){
   unsubs.forEach(u=>u());unsubs=[];tripData=null;people=[];added=[];events=[];syncErr="";
@@ -615,6 +620,34 @@ function evLoc(ev){
 }
 
 const FUN=["#ff6b8b","#ff9f43","#2ec4b6","#4d96ff","#9b5de5","#f15bb5","#00a6c7","#e2412c","#3bb273","#ff7a59"];
+/* Who's going: each person keeps a list of plan ids they've joined (people/{id}.going). */
+const meGoing=id=>!!myGoing[id];
+function goingNames(ev){
+  const mine=meGoing(ev.id),me=(trip&&trip.name||"").toLowerCase(),seen=new Set(mine?[me]:[]),out=mine?["You"]:[];
+  others().forEach(p=>{const n=(p.name||"Someone").trim(),k=n.toLowerCase();if((p.going||[]).includes(ev.id)&&!seen.has(k)){seen.add(k);out.push(n)}});
+  return out;
+}
+function toggleGoing(id){if(myGoing[id])delete myGoing[id];else myGoing[id]=1;saveMine();draw(true)}
+// Everyone in the trip by name (one entry per name, you first).
+function crew(){
+  const me=(trip&&trip.name||"You"),list=[{name:me,me:true,has:id=>meGoing(id)}],seen=new Set([me.toLowerCase()]);
+  others().forEach(p=>{const n=(p.name||"").trim();if(!n||seen.has(n.toLowerCase()))return;seen.add(n.toLowerCase());
+    const same=others().filter(q=>(q.name||"").trim().toLowerCase()===n.toLowerCase());list.push({name:n,has:id=>same.some(q=>(q.going||[]).includes(id))})});
+  return list;
+}
+function freeHTML(d){
+  const timed=evsOn(d).filter(e=>e.time);if(!timed.length||!trip)return"";
+  const fmt=m=>m>=24*60?"midnight":fmtTime(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));
+  const rows=[],idle=[];
+  crew().forEach(c=>{
+    const busy=timed.filter(e=>c.has(e.id)).map(e=>[toMin(e.time),endMin(e)]).sort((a,b)=>a[0]-b[0]);
+    if(!busy.length){idle.push(c.me?"you":c.name);return}
+    const free=[];let t=8*60;busy.forEach(([a,b])=>{if(a-t>=30)free.push([t,a]);t=Math.max(t,b)});if(24*60-t>=30)free.push([t,24*60]);
+    const txt=free.map(([a,b])=>b>=24*60&&a>=17*60?"after "+fmt(a):a===8*60&&b<12*60?"until "+fmt(b):fmt(a)+"–"+fmt(b)).join(", ");
+    rows.push(`<li><b>${esc(c.me?"You":c.name)}</b><span>${txt?"Free "+esc(txt):"Busy all day"} · going to ${busy.length}</span></li>`)});
+  return `<div class="free"><h3>Who's free</h3>${rows.length?`<ul>${rows.join("")}</ul>`:""}<p class="note" style="font-size:12.5px">${idle.length?esc(idle.join(", "))+(idle.length===1&&idle[0]!=="you"?" hasn't":" haven't")+" joined anything this day yet. ":""}Tap a plan and "I'm going" to join it. Free time counts from 8am.${goingOff?" Your picks are saved on this phone until the trip's rules are updated.":""}</p></div>`;
+}
+
 /* Travel between plans: each timed plan with a place links to the next one that day, starting and ending at the stay. */
 const WALK_SVG=`<svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4" r="2" fill="currentColor"/><path d="M10 21l2-6 3 3v3M9 12l2-4 4 1 2 3M11 8l-1 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const RIDE_SVG=`<svg class="ci" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 10h14" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="13.5" r="1.3" fill="currentColor"/><circle cx="15" cy="13.5" r="1.3" fill="currentColor"/><path d="M8 17l-2.5 4M16 17l2.5 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -730,7 +763,7 @@ function gridHTML(days,compact){
     const W=compact?"100%":"(100% - var(--gut))";
     layout(evsOn(d)).forEach(g=>{const e=g.ev,c=evColor(e),top=(g.s/60-h0)*H,ht=Math.max((g.en-g.s)/60*H-3,compact?22:28),L=evLoc(e);
       o+=`<button class="blk" data-ev-open="${esc(e.id)}" style="top:${top}px;height:${ht}px;left:calc(${g.col}*${W}/${g.n} + 2px);width:calc(${W}/${g.n} - 4px);--c:${c};color:${textOn(c)}">
-        <span class="bt">${esc(e.title)}</span>${compact?"":`<span class="bm">${esc(fmtTime(e.time))}${e.end?"–"+esc(fmtTime(e.end))+(overnight(e)?" (next day)":""):""}${L?" · "+esc(L.name):""}</span>`}</button>`});
+        <span class="bt">${esc(e.title)}</span>${compact?"":`<span class="bm">${esc(fmtTime(e.time))}${e.end?"–"+esc(fmtTime(e.end))+(overnight(e)?" (next day)":""):""}${L?" · "+esc(L.name):""}${(()=>{const g=goingNames(e);return g.length?" · "+g.length+" going":""})()}</span>`}${meGoing(e.id)?`<span class="gme" aria-label="You're going">✓</span>`:""}</button>`});
     if(!compact){const max=(h1-h0)*H;legsFor(d).forEach(g=>{const y=Math.min(Math.max((g.at/60-h0)*H,16),max-16);o+=legTag(g,`top:${y}px`)})}
     if(d===today){const m=nowMinJP();if(m>=h0*60&&m<=h1*60)o+=`<div class="now" style="top:${(m/60-h0)*H}px"><i></i></div>`}
     o+=`</div>`});
@@ -752,7 +785,7 @@ function listHTML(){
   list.forEach(ev=>{if(ev.date!==day){if(day){endLeg();o+=`</div>`}day=ev.date;legs=legsFor(day);o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}" id="ld-${ev.date}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
     legs.filter(g=>g.to===ev.id).forEach(g=>o+=legRow(g));
     const L=evLoc(ev),c=evColor(ev);
-    o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end))+(overnight(ev)?" (next day)":""):""):"All day"}${L?" · "+esc(L.name):""}</small>${L&&L.d?`<small class="evd2">${esc(L.d)}</small>`:""}</span></button>`});
+    o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end))+(overnight(ev)?" (next day)":""):""):"All day"}${L?" · "+esc(L.name):""}</small>${L&&L.d?`<small class="evd2">${esc(L.d)}</small>`:""}${(()=>{const g=goingNames(ev);return g.length?`<small class="gl">Going: ${esc(g.join(", "))}</small>`:""})()}</span>${meGoing(ev.id)?`<span class="gme" aria-label="You're going">✓</span>`:""}</button>`});
   endLeg();return o+`</div></div>`;
 }
 function calHTML(mode){
@@ -762,7 +795,7 @@ function calHTML(mode){
   if(mode==="week"){const ws=weekStart(sel),days=[...Array(7)].map((_,i)=>addDays(ws,i));
     return calNav(`${fmtShort(ws,{month:"short",day:"numeric"})} – ${fmtShort(days[6],{month:days[6].slice(5,7)!==ws.slice(5,7)?"short":undefined,day:"numeric"})}`,tripDayLabel(sel))+gridHTML(days,true)}
   if(mode==="list")return `<div class="cnav2"><span class="note" style="flex:1">Every plan · Japan time</span><button class="btn go" data-ev-new="">＋ Add</button></div>`+listHTML();
-  return calNav(fmtDay(sel),tripDayLabel(sel))+stripHTML(sel)+gridHTML([sel],false)+(legsFor(sel).length?`<p class="note" style="font-size:12.5px">Travel times on the right are rough guesses from distance. Tap one for the real route in Google Maps.</p>`:"")+dayMapHTML(sel);
+  return calNav(fmtDay(sel),tripDayLabel(sel))+stripHTML(sel)+gridHTML([sel],false)+(legsFor(sel).length?`<p class="note" style="font-size:12.5px">Travel times on the right are rough guesses from distance. Tap one for the real route in Google Maps.</p>`:"")+freeHTML(sel)+dayMapHTML(sel);
 }
 const calView={
   tabs:[["day","Day"],["week","Week"],["list","List"]],
@@ -799,11 +832,14 @@ function openEvDetail(id){
       const h=L&&stayFor(L.k||nearestCity(L)),fromStay=h&&!g.some(x=>x.start)?{an:"Your stay",bn:L.name,x:est(h,L),url:routeUrl(h,L,est(h,L).walk)}:null;
       const all=[...g.filter(x=>!x.end),...(fromStay&&fromStay.x.d>=0.05?[fromStay]:[]),...g.filter(x=>x.end)];
       return all.length?`<div class="legs in"><h3>Getting there</h3>${all.map(x=>legHTML(x)).join("")}</div>`:""})()}
+    <div class="going"><h3>Who's going</h3><div class="ppl">${(()=>{const g=goingNames(ev);return g.length?g.map(n=>`<span>${esc(n)}</span>`).join(""):`<em class="note">No one yet</em>`})()}</div>
+      <button class="btn ${meGoing(ev.id)?"seen":"go"}" data-ev-going="${esc(ev.id)}">${meGoing(ev.id)?"✓ I'm going (tap to leave)":"I'm going"}</button></div>
     <div class="who">➕ Added by ${mine?"you":esc(ev.by||"someone")}</div>
     <div class="acts">${L?`<a class="btn go" href="${dir(L,"transit")}" target="_blank" rel="noopener">Directions</a>`:""}${L&&L.k?`<button class="btn alt" data-ev-show="${L.k}:${L.i}">On the map</button>`:""}${mine?`<button class="btn alt" data-ev-edit="${esc(ev.id)}">Edit</button><button class="btn alt" data-ev-del="${esc(ev.id)}">Remove</button>`:""}</div></div>`;
   document.body.appendChild(el);document.body.style.overflow="hidden";EV={el,detail:true};
   el.addEventListener("click",e=>{if(e.target===el){closeEv();return}
     const b=e.target.closest("[data-evf=close]");if(b){closeEv();return}
+    const gg=e.target.closest("[data-ev-going]");if(gg){toggleGoing(gg.dataset.evGoing);openEvDetail(gg.dataset.evGoing);return}
     const ed=e.target.closest("[data-ev-edit]");if(ed){openEv({id:ed.dataset.evEdit});return}
     const dl=e.target.closest("[data-ev-del]");if(dl){if(confirm("Remove this event for everyone?")){TripSync.removeItem(trip.code,"events",dl.dataset.evDel).catch(er=>alert("Couldn't remove it: "+er.message));closeEv()}return}
     const sh=e.target.closest("[data-ev-show]");if(sh){closeEv();const[k,i]=sh.dataset.evShow.split(":");ls.set("jgh-tab-"+k,"map");resetF(k);pendingCard=+i;location.hash=k}});
@@ -880,7 +916,7 @@ async function evAction(a){
     if(id){const old=events.find(e=>e.id===id);ev.by=old?old.by:ev.by;ev.byId=old?old.byId:ev.byId;
       if(old&&old.created)ev.created=old.created;
       TripSync.setItem(trip.code,"events",id,ev).catch(e=>alert("Couldn't save: "+e.message));
-    }else TripSync.addItem(trip.code,"events",ev).catch(e=>alert("Couldn't add the plan: "+e.message));
+    }else TripSync.addItem(trip.code,"events",ev).then(nid=>{myGoing[nid]=1;saveMine();redraw()}).catch(e=>alert("Couldn't add the plan: "+e.message));
     closeEv();setCalDay(date);
     if(curKey!=="cal")location.hash="cal";else draw(true);
     return}
