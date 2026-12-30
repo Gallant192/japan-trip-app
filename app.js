@@ -123,7 +123,10 @@ const dir=(p,m)=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${
 const rid=n=>{const a="abcdefghijkmnpqrstuvwxyz23456789",b=crypto.getRandomValues(new Uint8Array(n));return[...b].map(x=>a[x%a.length]).join("")};
 
 /* ---------- personal + shared state ---------- */
-const ME=ls.get("jgh-me",null)||rid(12);ls.set("jgh-me",ME);
+// ME is the person this phone is signed in as. It can change when someone signs in as themselves from another phone.
+let ME=ls.get("jgh-me",null)||rid(12);ls.set("jgh-me",ME);
+const DEV=ls.get("jgh-dev",null)||rid(10);ls.set("jgh-dev",DEV);   // this phone, to tell our own saves from another phone's
+const isMe=id=>!!id&&(id===ME||people.some(p=>p.id===id&&p.merged===ME));
 let myFav=ls.get("jgh-fav",{}),mySeen=ls.get("jgh-seen",{}),myGoing=ls.get("jgh-going",{});
 let goingOff=false; // true while the trip's rules don't accept "going" yet: it's kept on this phone
 let trip=ls.get("jgh-trip",null);          // {code,name} once joined
@@ -132,7 +135,7 @@ let unsubs=[];
 const SYNC=!!(window.TripSync&&TripSync.init());
 
 const pk=p=>p.id?"u:"+p.id:p.n;
-const others=()=>people.filter(p=>p.id!==ME);
+const others=()=>people.filter(p=>p.id!==ME&&!p.merged);
 const favBy=p=>{const n=pk(p);return (myFav[n]?["You"]:[]).concat(others().filter(p=>(p.fav||[]).includes(n)).map(p=>p.name||"Someone"))};
 const seenBy=p=>{const n=pk(p);return (mySeen[n]?["You"]:[]).concat(others().filter(p=>(p.seen||[]).includes(n)).map(p=>p.name||"Someone"))};
 // A stay's address can sit on this phone only (jgh-hoteladdr-*) until the trip's rules accept the "ad" field.
@@ -164,14 +167,36 @@ const resetF=k=>ls.set("jgh-f-"+k,{t:[],fav:false});
 const pass=(p,f)=>(!f.fav||favBy(p).length>0)&&(!f.t.length||f.t.includes(p.c));
 let filtOpen=false;
 
+let peopleIn=false,pinOff=false;   // pinOff: the trip's rules don't take PINs yet
 function saveMine(){
   ls.set("jgh-fav",myFav);ls.set("jgh-seen",mySeen);ls.set("jgh-going",myGoing);
-  if(!trip||!SYNC)return;
-  const base={name:trip.name,fav:Object.keys(myFav),seen:Object.keys(mySeen)},going=Object.keys(myGoing).filter(id=>events.some(e=>e.id===id)||!events.length).slice(-300);
-  const plain=()=>TripSync.savePerson(trip.code,ME,base).catch(e=>{syncErr=e.message;redraw()});
-  if(goingOff)return plain();
-  TripSync.savePerson(trip.code,ME,{...base,going}).catch(e=>{if(/permission/i.test(e.message)){goingOff=true;redraw();return plain()}syncErr=e.message;redraw()});
+  if(!trip||!SYNC||!peopleIn)return;   // wait until we've seen our own record (it may have moved to another id)
+  const going=Object.keys(myGoing).filter(id=>events.some(e=>e.id===id)||!events.length).slice(-300);
+  const base={name:trip.name,fav:Object.keys(myFav).slice(-200),seen:Object.keys(mySeen).slice(-200),going};
+  const err=e=>{syncErr=e.message;redraw()};
+  if(pinOff)return TripSync.savePerson(trip.code,ME,base).catch(err);
+  TripSync.savePerson(trip.code,ME,{...base,dev:DEV}).catch(e=>{if(/permission/i.test(e.message)){pinOff=true;redraw();return TripSync.savePerson(trip.code,ME,base).catch(err)}err(e)});
 }
+// Another phone signed in as me saved newer picks: take them. A record merged into another: follow it.
+function onPeople(l){
+  people=l;const mine=l.find(p=>p.id===ME);
+  if(mine&&mine.merged&&l.some(p=>p.id===mine.merged)){adopt(mine.merged,{keepLocal:true});return}
+  if(mine&&mine.dev&&mine.dev!==DEV){myFav=Object.fromEntries((mine.fav||[]).map(n=>[n,true]));mySeen=Object.fromEntries((mine.seen||[]).map(n=>[n,true]));
+    myGoing=Object.fromEntries((mine.going||[]).map(n=>[n,1]));ls.set("jgh-fav",myFav);ls.set("jgh-seen",mySeen);ls.set("jgh-going",myGoing)}
+  if(mine&&mine.name&&trip&&mine.name!==trip.name){trip={...trip,name:mine.name};ls.set("jgh-trip",trip)}
+  const first=!peopleIn;peopleIn=true;if(first)saveMine();
+  redraw();
+}
+// Become another person record (signing in on a new phone, or following a merge). keepLocal adds this phone's picks to theirs.
+function adopt(id,o){
+  const p=people.find(x=>x.id===id),add=(a,b)=>Object.fromEntries([...(p&&p[a]||[]),...(o&&o.keepLocal?Object.keys(b):[])].map(n=>[n,a==="going"?1:true]));
+  myFav=add("fav",myFav);mySeen=add("seen",mySeen);myGoing=add("going",myGoing);
+  ME=id;ls.set("jgh-me",ME);if(p&&p.name&&trip){trip={...trip,name:p.name};ls.set("jgh-trip",trip)}
+  peopleIn=true;saveMine();redraw();
+}
+const pinHash=async(id,pin)=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(trip.code+":"+id+":"+pin));return[...new Uint8Array(b)].slice(0,16).map(x=>x.toString(16).padStart(2,"0")).join("")};
+// One entry per person (merged records hidden), for the members list and the sign-in picker.
+const members=l=>(l||people).filter(p=>!p.merged&&p.name);
 function connect(){
   unsubs.forEach(u=>u());unsubs=[];tripData=null;people=[];added=[];events=[];syncErr="";
   if(!trip||!SYNC)return;
@@ -179,8 +204,8 @@ function connect(){
   unsubs.push(TripSync.watchTrip(trip.code,d=>{tripData=d;syncState=d?"Synced":"Trip not found";redraw()},e=>{syncErr=e.message;redraw()}));
   unsubs.push(TripSync.watchPlaces(trip.code,l=>{added=l;placesOff=false;redraw()},e=>{added=[];placesOff=true;redraw()}));
   unsubs.push(TripSync.watchItems(trip.code,"events",l=>{events=l;eventsOff=false;redraw()},e=>{events=[];eventsOff=true;redraw()}));
-  unsubs.push(TripSync.watchPeople(trip.code,l=>{people=l;redraw()},e=>{syncErr=e.message;redraw()}));
-  saveMine();
+  peopleIn=false;
+  unsubs.push(TripSync.watchPeople(trip.code,onPeople,e=>{syncErr=e.message;redraw()}));
 }
 let rt=0;function redraw(){clearTimeout(rt);rt=setTimeout(()=>{if(cur)draw(true)},120)}
 
@@ -188,7 +213,7 @@ let rt=0;function redraw(){clearTimeout(rt);rt=setTimeout(()=>{if(cur)draw(true)
 const starBtn=(p,cls)=>`<button class="star ${cls||""}" data-fav="${esc(pk(p))}" aria-pressed="${!!myFav[pk(p)]}" aria-label="Favorite ${esc(p.n)}">${myFav[pk(p)]?"★":"☆"}</button>`;
 function whoLine(p){
   const f=favBy(p),s=seenBy(p).filter(x=>x!=="You"),o=[];
-  if(p.id||p.by)o.push(`➕ Added by ${p.byId===ME?"you":esc(p.by||"someone")}`);
+  if(p.id||p.by)o.push(`➕ Added by ${isMe(p.byId)?"you":esc(p.by||"someone")}`);
   if(f.length&&(trip||f.some(x=>x!=="You")))o.push(`<b>★</b> ${esc(f.join(", "))}`);
   if(s.length)o.push(`✓ ${esc(s.join(", "))} visited`);
   return o.length?`<div class="who">${o.join(" · ")}</div>`:"";
@@ -319,7 +344,7 @@ function placesHTML(key){
     const info=!!(p.d||p.a||p.h),op=info&&openInfo.has(pk(p));
     return `<article class="card${info?" fold":""}${op?" open":""}" id="c-${key}-${i}"${info?` data-fold="${esc(pk(p))}"`:""}><div class="row"><div class="num" style="background:${CC[p.c]||CC.other}">${i+1}</div><div style="flex:1"><h3><a class="nlink" href="${look(p)}" target="_blank" rel="noopener">${esc(p.n)}</a></h3><span class="tag">${catTag(p.c)}</span><div class="meta" style="margin-top:4px">${distHTML(o0,p)}</div>${whoLine(p)}</div><div class="side">${starBtn(p)}${info?`<button class="chev" aria-expanded="${op}" aria-controls="i-${key}-${i}" aria-label="About ${esc(p.n)}"></button>`:""}</div></div>
     ${info?`<div class="info" id="i-${key}-${i}"${op?"":" hidden"}>${p.d?`<p>${esc(p.d)}</p>`:""}<div class="meta">${p.a?`📍 ${esc(p.a)}`:""}${p.a&&p.h?"<br>":""}${p.h?`🕒 ${esc(p.h)}`:""}</div></div>`:""}
-    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a>${fromStay(o0,p)}<button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&p.byId===ME?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt.fav&&!list.some(p=>favBy(p).length)?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing matches these filters."}</p>`)+`</div>`;
+    <div class="acts"><a class="btn go" href="${dir(p,mode)}" target="_blank" rel="noopener">Directions</a>${fromStay(o0,p)}<button class="btn ${sn?"seen":"alt"}" data-seen="${esc(pk(p))}">${sn?"✓ Visited":"Mark visited"}</button><button class="btn alt" data-cal="${esc(pk(p))}">＋ Calendar</button>${p.id?`<button class="btn alt" data-editp="${esc(p.id)}">Edit</button>`:""}${p.id&&isMe(p.byId)?`<button class="btn alt" data-unadd="${esc(p.id)}">Remove</button>`:""}</div></article>`}).join("")+(vis.length?"":`<p class="note">${filt.fav&&!list.some(p=>favBy(p).length)?"No favorites yet. Tap the ☆ on any place to save it here.":"Nothing matches these filters."}</p>`)+`</div>`;
   return o;
 }
 
@@ -347,6 +372,17 @@ function parseLoc(s){
 }
 const shareLink=()=>location.origin+location.pathname+"#join="+trip.code;
 let pendingJoin=null,tripMsg="";
+// Signing in as someone already in the trip: {code, list, pick, msg}
+let SIGN=null;
+function signHTML(){
+  const S=SIGN;let o=`<div class="box" id="signbox"><h3>Sign in as yourself</h3>`;
+  if(!S.list)return o+`<p class="note">Loading who's in the trip…</p></div>`;
+  if(!S.pick)return o+`<p class="note">Who are you?</p><div class="ppl pick">${members(S.list).map(p=>`<button class="chipb" data-signas="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div>${S.msg?`<p class="err">${esc(S.msg)}</p>`:""}</div>`;
+  const p=S.list.find(x=>x.id===S.pick);
+  return o+`<p class="note">${p.pin?`Enter ${esc(p.name)}'s PIN.`:`${esc(p.name)} has no PIN yet. Choose one now, and use it on every phone from here on.`}</p>
+    <label for="spin">PIN</label><input id="spin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="4 digits">
+    <div class="acts"><button class="btn go" data-act="signin">Sign in</button><button class="btn alt" data-act="signback">Back</button></div>${S.msg?`<p class="err">${esc(S.msg)}</p>`:""}</div>`;
+}
 function tripHTML(){
   let o=`<div class="trip">`;
   if(!SYNC)o+=`<div class="box"><h3>Sharing is not set up</h3><p class="note">Favorites, visited places and your stay are saved on this phone only. Add the Firebase settings to <code>firebase-config.js</code> to share them with the group.</p></div>`;
@@ -354,14 +390,15 @@ function tripHTML(){
     o+=`<div class="box"><h3>${pendingJoin?"Join this trip":"Share with your group"}</h3><p class="note">${pendingJoin?"You were invited to a shared trip.":"Everyone in a trip sees each other's ★ favorites, visited places and the hotels."}</p>
       <label for="tname">Your name</label><input id="tname" autocomplete="given-name" maxlength="24" value="${esc(ls.get("jgh-name",""))}">
       ${pendingJoin?`<label for="tcode">Trip code</label><input id="tcode" value="${esc(pendingJoin)}">`:""}
-      <div class="acts">${pendingJoin?`<button class="btn go" data-act="join">Join trip</button><button class="btn alt" data-act="cancel">Cancel</button>`:`<button class="btn go" data-act="create">Start a shared trip</button><button class="btn alt" data-act="havecode">I have a code</button>`}</div>
+      <div class="acts">${pendingJoin?`<button class="btn go" data-act="join">Join trip</button><button class="btn alt" data-act="before">I've joined before</button><button class="btn alt" data-act="cancel">Cancel</button>`:`<button class="btn go" data-act="create">Start a shared trip</button><button class="btn alt" data-act="havecode">I have a code</button>`}</div>
       ${tripMsg?`<p class="err">${esc(tripMsg)}</p>`:""}</div>`;
+    if(SIGN)o+=signHTML();
   } else {
     const st=syncErr?`<span class="err">Problem: ${esc(syncErr)}</span>`:`<span class="ok">${esc(syncState)}</span>${navigator.onLine?"":" · offline, changes will sync later"}`;
     o+=`<div class="box"><h3>Shared trip</h3><div class="meta">${st}</div>
       <p class="note">You are <b>${esc(trip.name)}</b>. Send this link to people coming on the trip:</p><div class="code">${esc(shareLink())}</div>
       <div class="acts"><button class="btn go" data-act="share">Share invite link</button></div>
-      <div class="ppl">${people.length?people.map(p=>`<span>${esc(p.id===ME?p.name+" (you)":p.name||"Someone")}</span>`).join(""):""}</div>
+      <div class="ppl">${members().map(p=>`<span>${esc(p.id===ME?p.name+" (you)":p.name||"Someone")}</span>`).join("")}</div>
       ${tripMsg?`<p class="ok">${esc(tripMsg)}</p>`:""}</div>`;
   }
   ["tokyo","kyoto"].forEach(k=>{const h=hotelFor(k);
@@ -371,6 +408,10 @@ function tripHTML(){
       <label for="hp-${k}">Location</label><input id="hp-${k}" placeholder="Google Maps link or 35.68, 139.76">
       <div class="acts"><button class="btn go" data-hotel="${k}">Save</button><button class="btn alt" data-here="${k}">Use where I am now</button>${h?`<button class="btn alt" data-unhotel="${k}">Clear</button>`:""}</div>
       <p class="note">${trip?"Shared with everyone in the trip.":"Saved on this phone."} Short maps.app.goo.gl links don't work here: open the place in Google Maps on a computer and copy the long link, or long-press the spot in Google Maps and copy the numbers.</p></div>`});
+  if(trip&&SYNC){const me=people.find(p=>p.id===ME),has=!!(me&&me.pin);
+    o+=`<div class="box" id="pinbox"><h3>Your PIN</h3><p class="note">${has?"PIN set. On another phone, open the invite link, tap <b>I've joined before</b>, pick your name and enter this PIN. Your favorites and plans follow you.":"Set a 4-digit PIN so you can use the app as yourself on another phone, instead of joining again as a new person."}</p>
+      <label for="pin1">${has?"New PIN":"PIN"}</label><input id="pin1" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="4 digits">
+      <div class="acts"><button class="btn go" data-act="setpin">${has?"Change PIN":"Save PIN"}</button></div>${pinOff?`<p class="err">PINs need a one-time update to the trip's Firebase rules.</p>`:""}</div>`}
   if(trip)o+=`<div class="box"><h3>Leave trip</h3><p class="note">Your favorites stay on this phone.</p><div class="acts"><button class="btn alt" data-act="leave">Leave this trip</button></div></div>`;
   return o+`</div>`;
 }
@@ -378,7 +419,30 @@ async function tripAction(a){
   tripMsg="";
   const nm=(document.getElementById("tname")||{}).value;
   if(a==="havecode"){pendingJoin=" ";draw();document.getElementById("tcode").value="";document.getElementById("tcode").focus();return}
-  if(a==="cancel"){pendingJoin=null;draw();return}
+  if(a==="cancel"){pendingJoin=null;SIGN=null;draw();return}
+  if(a==="before"){const code=(document.getElementById("tcode").value||"").trim().replace(/^.*#join=/,"").toLowerCase();
+    if(!/^[a-z0-9]{16}$/.test(code)){tripMsg="Check the trip code first.";draw();return}
+    SIGN={code};draw();
+    try{if(!await TripSync.getTrip(code)){SIGN=null;tripMsg="No trip with that code. Check the link and try again.";draw();return}
+      SIGN.list=await TripSync.getPeople(code)}catch(e){SIGN=null;tripMsg="Couldn't reach the trip: "+e.message}
+    draw();return}
+  if(a==="signback"){SIGN.pick=null;SIGN.msg="";draw();return}
+  if(a==="signin"){const pin=(document.getElementById("spin").value||"").trim(),p=SIGN.list.find(x=>x.id===SIGN.pick);
+    if(!/^\d{4}$/.test(pin)){SIGN.msg="The PIN is 4 digits.";draw();return}
+    trip={code:SIGN.code,name:p.name};   // pinHash reads trip.code
+    const h=await pinHash(p.id,pin);
+    if(p.pin&&p.pin!==h){trip=null;SIGN.msg="That PIN doesn't match. Try again.";draw();return}
+    ls.set("jgh-name",p.name);ls.set("jgh-trip",trip);pendingJoin=null;
+    const local={fav:myFav,seen:mySeen,going:myGoing};people=SIGN.list;SIGN=null;
+    adopt(p.id,{keepLocal:true});connect();
+    if(!p.pin)TripSync.savePerson(trip.code,ME,{name:p.name,pin:h}).catch(e=>{if(/permission/i.test(e.message))pinOff=true});
+    tripMsg="Signed in as "+p.name+".";draw();return}
+  if(a==="setpin"){const pin=(document.getElementById("pin1").value||"").trim();
+    if(!/^\d{4}$/.test(pin)){tripMsg="";alert("The PIN is 4 digits.");return}
+    const h=await pinHash(ME,pin);
+    try{await TripSync.savePerson(trip.code,ME,{name:trip.name,pin:h,dev:DEV});tripMsg="PIN saved. Use it to sign in on another phone."}
+    catch(e){if(/permission/i.test(e.message))pinOff=true;tripMsg="Couldn't save the PIN"+(pinOff?": the trip's rules need an update first.":": "+e.message)}
+    draw();return}
   if(a==="create"||a==="join"){
     const name=(nm||"").trim();if(!name){tripMsg="Enter your name first.";draw();return}
     ls.set("jgh-name",name);
@@ -640,8 +704,9 @@ function crew(){
 const AVC=["#e2412c","#2f6fd6","#3bb273","#9b5de5","#ff9f43","#00a6c7","#f15bb5","#8a5a2b","#1d2a52","#c9a400"];
 function avOf(name){const all=[...new Set([trip&&trip.name,...people.map(p=>p.name)].filter(Boolean).map(n=>n.trim()))].sort((a,b)=>a.localeCompare(b));
   const i=all.indexOf(name.trim());if(i>=0)return AVC[i%AVC.length];let h=0;for(const ch of name)h=(h*31+ch.charCodeAt(0))>>>0;return AVC[h%AVC.length]}
-function initials(){const c=crew(),out={};c.forEach(p=>{const w=p.name.split(/\s+/);let i=w[0][0]+(w[1]?w[1][0]:"");
-  if(c.some(q=>q!==p&&q.name[0].toUpperCase()===p.name[0].toUpperCase())&&!w[1])i=p.name.slice(0,2);out[p.name]=(p.me?"Me":i.charAt(0).toUpperCase()+i.slice(1))});return out}
+// First names ("Brandon", "Bryan"); the full name when two people share a first name; "You" for you.
+function initials(){const c=crew(),out={},first=n=>n.trim().split(/\s+/)[0];
+  c.forEach(p=>{const f=first(p.name),dup=c.some(q=>q!==p&&first(q.name).toLowerCase()===f.toLowerCase());out[p.name]=p.me?"You":dup?p.name:f});return out}
 function avs(ev,max){
   const ini=initials(),c=crew().filter(p=>p.has(ev.id));if(!c.length)return"";
   const sh=c.slice(0,max||6);
@@ -665,9 +730,9 @@ function selAction(a){
 function whoHTML(d){
   const list=evsOn(d).sort((a,b)=>(a.time||"").localeCompare(b.time||""));if(!list.length||!trip)return"";
   const c=crew(),ini=initials();
-  return `<div class="who2"><h3>Who's going</h3><div class="wtab" style="--n:${c.length}"><div class="wh"><span></span>${c.map(p=>{const col=avOf(p.name);return `<i style="background:${col};color:${textOn(col)}" title="${esc(p.me?"You":p.name)}">${esc(ini[p.name])}</i>`}).join("")}</div>
+  return `<div class="who2"><h3>Who's going</h3><div class="wtab" style="--n:${c.length}"><div class="wh"><span></span>${c.map(p=>`<i style="color:${avOf(p.name)}" title="${esc(p.me?"You":p.name)}">${esc(ini[p.name])}</i>`).join("")}</div>
     ${list.map(e=>`<button class="wr" data-ev-open="${esc(e.id)}"><span><b>${esc(e.title)}</b><small>${e.time?esc(fmtTime(e.time)):"All day"}</small></span>${c.map(p=>`<em class="${p.has(e.id)?"y":""}" style="--a:${avOf(p.name)}">${p.has(e.id)?"✓":""}</em>`).join("")}</button>`).join("")}</div>
-    <p class="note" style="font-size:12.5px">${c.map(p=>`<b>${esc(ini[p.name])}</b> ${esc(p.me?"you":p.name)}`).join(" · ")}</p></div>`;
+    </div>`;
 }
 function freeHTML(d){
   const timed=evsOn(d).filter(e=>e.time);if(!timed.length||!trip)return"";
@@ -820,7 +885,7 @@ function listHTML(){
   list.forEach(ev=>{if(ev.date!==day){if(day){endLeg();o+=`</div>`}day=ev.date;legs=legsFor(day);o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}" id="ld-${ev.date}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
     legs.filter(g=>g.to===ev.id).forEach(g=>o+=legRow(g));
     const L=evLoc(ev),c=evColor(ev);
-    o+=`<button class="ev${selMode&&selSet.has(ev.id)?" picked":""}" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end))+(overnight(ev)?" (next day)":""):""):"All day"}${L?" · "+esc(L.name):""}</small>${L&&L.d?`<small class="evd2">${esc(L.d)}</small>`:""}${(()=>{const g=goingNames(ev);return g.length?`<small class="gl">${avs(ev,8)} ${esc(g.join(", "))}</small>`:""})()}</span>${selMode&&selSet.has(ev.id)?`<span class="selck" aria-label="Selected">✓</span>`:meGoing(ev.id)?`<span class="gme" aria-label="You're going">✓</span>`:""}</button>`});
+    o+=`<button class="ev${selMode&&selSet.has(ev.id)?" picked":""}" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end))+(overnight(ev)?" (next day)":""):""):"All day"}${L?" · "+esc(L.name):""}</small>${L&&L.d?`<small class="evd2">${esc(L.d)}</small>`:""}${(()=>{const g=goingNames(ev);return g.length?`<small class="gl">${avs(ev,10)}</small>`:""})()}</span>${selMode&&selSet.has(ev.id)?`<span class="selck" aria-label="Selected">✓</span>`:meGoing(ev.id)?`<span class="gme" aria-label="You're going">✓</span>`:""}</button>`});
   endLeg();return o+`</div></div>`;
 }
 function calHTML(mode){
@@ -856,7 +921,7 @@ function calStep(n){setCalDay(addDays(calSel(),n*(curTab==="week"?7:1)));draw()}
 // Event details
 function openEvDetail(id){
   const ev=events.find(e=>e.id===id);if(!ev)return;closeEv();
-  const L=evLoc(ev),mine=ev.byId===ME,c=evColor(ev);
+  const L=evLoc(ev),mine=isMe(ev.byId),c=evColor(ev);
   const el=document.createElement("div");el.className="sheet";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",ev.title);
   el.innerHTML=`<div class="sheet-in evd" style="--c:${c}"><div class="row"><h2 style="flex:1">${esc(ev.title)}</h2><button class="x" data-evf="close" aria-label="Close">×</button></div>
     <p class="when">${esc(fmtDay(ev.date))} · ${ev.time?esc(fmtTime(ev.time))+(ev.end?" – "+esc(fmtTime(ev.end))+(overnight(ev)?" (next day)":""):""):"All day"}</p>
@@ -1028,6 +1093,7 @@ document.getElementById("view").addEventListener("click",e=>{
   const ad=e.target.closest("[data-add]");if(ad){openAdd(ad.dataset.add);return}
   const edp=e.target.closest("[data-editp]");if(edp){const p=added.find(x=>x.id===edp.dataset.editp);if(p)openAdd(p.city,"",p);return}
   const un=e.target.closest("[data-unadd]");if(un){if(confirm("Remove this place for everyone?"))TripSync.removePlace(trip.code,un.dataset.unadd).catch(er=>alert("Couldn't remove it: "+er.message));return}
+  const sg=e.target.closest("[data-signas]");if(sg&&SIGN){SIGN.pick=sg.dataset.signas;SIGN.msg="";draw();const i=document.getElementById("spin");i&&i.focus();return}
   const ac=e.target.closest("[data-act]");if(ac){tripAction(ac.dataset.act);return}
   const hs=e.target.closest("[data-hotel]");if(hs){const k=hs.dataset.hotel,v=document.getElementById("hp-"+k).value,l=document.getElementById("hl-"+k).value.trim(),old=hotelFor(k);
     const loc=v.trim()?parseLoc(v):old;if(!loc){alert(v.trim()?"Couldn't read a location in Japan from that. Paste a long Google Maps link or numbers like 35.68, 139.76.":"Add a location first.");return}

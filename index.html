@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Japan trip">
-<script src="themes.js?v=33"></script>
+<script src="themes.js?v=34"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
@@ -183,7 +183,8 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
 .pdesc{margin:6px 0}
 .cg:not(.wk){--gut:58px}
 .avs{display:inline-flex;flex-wrap:wrap;gap:2px;vertical-align:middle}
-.avs i,.wh i{font-style:normal;display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 3px;border-radius:9px;font:800 10px/1 "M PLUS Rounded 1c",sans-serif;border:1.5px solid #fff;box-sizing:border-box}
+.avs i{font-style:normal;display:inline-grid;place-items:center;height:19px;padding:0 7px;border-radius:10px;font:800 11px/1 "M PLUS Rounded 1c",sans-serif;border:1.5px solid #fff;box-sizing:border-box;white-space:nowrap}
+.wh i{font-style:normal;justify-self:center;writing-mode:vertical-rl;transform:rotate(180deg);font:800 12px/1 "M PLUS Rounded 1c",sans-serif;white-space:nowrap;max-height:110px;overflow:hidden;text-overflow:ellipsis;padding:2px 0}
 .avs i.more{background:var(--line);color:var(--ink)}
 .blk .avs{margin-top:2px}.evb small.gl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .blk.picked,.ev.picked{outline:3px solid var(--ink);outline-offset:1px}
@@ -194,7 +195,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
 .who2{margin:16px 0 4px}.who2 h3{margin:0 0 8px;font-size:16px}
 .wtab{border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
 .wh,.wr{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),26px);gap:4px;align-items:center;padding:6px 10px}
-.wh{border-bottom:2px solid var(--line)}.wh i{justify-self:center}
+.wh{border-bottom:2px solid var(--line);align-items:end}
 .wr{width:100%;border:0;background:none;text-align:left;color:var(--ink);border-bottom:1px dashed var(--line);font:inherit}.wr:last-child{border-bottom:0}
 .wr span{display:flex;flex-direction:column;min-width:0}.wr b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wr small{font-size:12px;color:var(--soft)}
 .wr em{font-style:normal;justify-self:center;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:12px;border:1.5px dashed var(--line)}
@@ -370,12 +371,12 @@ textarea{width:100%;min-height:140px;font:inherit;font-size:16px;border:2px soli
 .th b{display:block;font-size:15px}.th small{display:block;color:var(--soft);font-size:12px;line-height:1.3}
 </style>
 
-<script src="firebase-config.js?v=33"></script>
-<script src="sync.js?v=33"></script>
-<script src="vendor/leaflet.js?v=33"></script>
-<script src="vendor/maplibre-gl.js?v=33"></script>
-<script src="vendor/leaflet-maplibre-gl.js?v=33"></script>
-<script src="transit.js?v=33"></script>
-<script src="app.js?v=33"></script>
+<script src="firebase-config.js?v=34"></script>
+<script src="sync.js?v=34"></script>
+<script src="vendor/leaflet.js?v=34"></script>
+<script src="vendor/maplibre-gl.js?v=34"></script>
+<script src="vendor/leaflet-maplibre-gl.js?v=34"></script>
+<script src="transit.js?v=34"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>
