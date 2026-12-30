@@ -635,6 +635,40 @@ function crew(){
     const same=others().filter(q=>(q.name||"").trim().toLowerCase()===n.toLowerCase());list.push({name:n,has:id=>same.some(q=>(q.going||[]).includes(id))})});
   return list;
 }
+// Little initial bubbles, one colour per person.
+// Colours go by everyone's names in A–Z order, so each person keeps the same colour on every phone.
+const AVC=["#e2412c","#2f6fd6","#3bb273","#9b5de5","#ff9f43","#00a6c7","#f15bb5","#8a5a2b","#1d2a52","#c9a400"];
+function avOf(name){const all=[...new Set([trip&&trip.name,...people.map(p=>p.name)].filter(Boolean).map(n=>n.trim()))].sort((a,b)=>a.localeCompare(b));
+  const i=all.indexOf(name.trim());if(i>=0)return AVC[i%AVC.length];let h=0;for(const ch of name)h=(h*31+ch.charCodeAt(0))>>>0;return AVC[h%AVC.length]}
+function initials(){const c=crew(),out={};c.forEach(p=>{const w=p.name.split(/\s+/);let i=w[0][0]+(w[1]?w[1][0]:"");
+  if(c.some(q=>q!==p&&q.name[0].toUpperCase()===p.name[0].toUpperCase())&&!w[1])i=p.name.slice(0,2);out[p.name]=(p.me?"Me":i.charAt(0).toUpperCase()+i.slice(1))});return out}
+function avs(ev,max){
+  const ini=initials(),c=crew().filter(p=>p.has(ev.id));if(!c.length)return"";
+  const sh=c.slice(0,max||6);
+  return `<span class="avs" aria-label="Going: ${esc(c.map(p=>p.me?"you":p.name).join(", "))}">${sh.map(p=>{const col=avOf(p.name);return `<i style="background:${col};color:${textOn(col)}" title="${esc(p.me?"You":p.name)}">${esc(ini[p.name])}</i>`}).join("")}${c.length>sh.length?`<i class="more">+${c.length-sh.length}</i>`:""}</span>`;
+}
+// Select several plans and join or leave them in one go.
+let selMode=false;const selSet=new Set();
+function selBar(){
+  if(!selMode)return"";const n=selSet.size;
+  return `<div class="selbar" role="region" aria-label="Selected plans"><b>${n?n+" selected":"Tap plans to select"}</b>
+    <div class="acts"><button class="btn go" data-sel="join"${n?"":" disabled"}>I'm going</button><button class="btn alt" data-sel="leave"${n?"":" disabled"}>Not going</button><button class="btn alt" data-sel="cancel">Done</button></div></div>`;
+}
+function selAction(a){
+  if(a==="start"){selMode=true;selSet.clear();draw(true);return}
+  if(a==="cancel"){selMode=false;selSet.clear();draw(true);return}
+  if(a==="day"){const l=curTab==="week"?[...Array(7)].map((_,i)=>addDays(weekStart(calSel()),i)).flatMap(evsOn):evsOn(calSel());
+    const all=l.every(e=>selSet.has(e.id));l.forEach(e=>all?selSet.delete(e.id):selSet.add(e.id));draw(true);return}
+  if(a==="join"||a==="leave"){selSet.forEach(id=>{if(a==="join")myGoing[id]=1;else delete myGoing[id]});saveMine();selMode=false;selSet.clear();draw(true)}
+}
+// Plans × people for one day: who's going to what, at a glance.
+function whoHTML(d){
+  const list=evsOn(d).sort((a,b)=>(a.time||"").localeCompare(b.time||""));if(!list.length||!trip)return"";
+  const c=crew(),ini=initials();
+  return `<div class="who2"><h3>Who's going</h3><div class="wtab" style="--n:${c.length}"><div class="wh"><span></span>${c.map(p=>{const col=avOf(p.name);return `<i style="background:${col};color:${textOn(col)}" title="${esc(p.me?"You":p.name)}">${esc(ini[p.name])}</i>`}).join("")}</div>
+    ${list.map(e=>`<button class="wr" data-ev-open="${esc(e.id)}"><span><b>${esc(e.title)}</b><small>${e.time?esc(fmtTime(e.time)):"All day"}</small></span>${c.map(p=>`<em class="${p.has(e.id)?"y":""}" style="--a:${avOf(p.name)}">${p.has(e.id)?"✓":""}</em>`).join("")}</button>`).join("")}</div>
+    <p class="note" style="font-size:12.5px">${c.map(p=>`<b>${esc(ini[p.name])}</b> ${esc(p.me?"you":p.name)}`).join(" · ")}</p></div>`;
+}
 function freeHTML(d){
   const timed=evsOn(d).filter(e=>e.time);if(!timed.length||!trip)return"";
   const fmt=m=>m>=24*60?"midnight":fmtTime(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));
@@ -762,15 +796,16 @@ function gridHTML(days,compact){
     o+=`<div class="cg-col${d===today?" today":""}" data-cal-slot="${d}">`;
     const W=compact?"100%":"(100% - var(--gut))";
     layout(evsOn(d)).forEach(g=>{const e=g.ev,c=evColor(e),top=(g.s/60-h0)*H,ht=Math.max((g.en-g.s)/60*H-3,compact?22:28),L=evLoc(e);
-      o+=`<button class="blk" data-ev-open="${esc(e.id)}" style="top:${top}px;height:${ht}px;left:calc(${g.col}*${W}/${g.n} + 2px);width:calc(${W}/${g.n} - 4px);--c:${c};color:${textOn(c)}">
-        <span class="bt">${esc(e.title)}</span>${compact?"":`<span class="bm">${esc(fmtTime(e.time))}${e.end?"–"+esc(fmtTime(e.end))+(overnight(e)?" (next day)":""):""}${L?" · "+esc(L.name):""}${(()=>{const g=goingNames(e);return g.length?" · "+g.length+" going":""})()}</span>`}${meGoing(e.id)?`<span class="gme" aria-label="You're going">✓</span>`:""}</button>`});
+      o+=`<button class="blk${selMode&&selSet.has(e.id)?" picked":""}" data-ev-open="${esc(e.id)}" aria-pressed="${selMode?selSet.has(e.id):""}" style="top:${top}px;height:${ht}px;left:calc(${g.col}*${W}/${g.n} + 2px);width:calc(${W}/${g.n} - 4px);--c:${c};color:${textOn(c)}">
+        <span class="bt">${esc(e.title)}</span>${compact?"":`<span class="bm">${esc(fmtTime(e.time))}${e.end?"–"+esc(fmtTime(e.end))+(overnight(e)?" (next day)":""):""}${L?" · "+esc(L.name):""}</span>${avs(e,4)}`}${selMode&&selSet.has(e.id)?`<span class="selck" aria-label="Selected">✓</span>`:meGoing(e.id)&&compact?`<span class="gme" aria-label="You're going">✓</span>`:""}</button>`});
     if(!compact){const max=(h1-h0)*H;legsFor(d).forEach(g=>{const y=Math.min(Math.max((g.at/60-h0)*H,16),max-16);o+=legTag(g,`top:${y}px`)})}
     if(d===today){const m=nowMinJP();if(m>=h0*60&&m<=h1*60)o+=`<div class="now" style="top:${(m/60-h0)*H}px"><i></i></div>`}
     o+=`</div>`});
   return o+`</div></div></div>`;
 }
 function calNav(label,sub){return `<div class="cnav"><button class="cbtn" data-cal-step="-1" aria-label="Previous">‹</button><div class="ctitle"><b>${label}</b>${sub?`<small>${sub}</small>`:""}</div><button class="cbtn" data-cal-step="1" aria-label="Next">›</button></div>
-  <div class="cnav2"><button class="chipb" data-cal-today>Today</button><button class="btn go" data-ev-new="">＋ Add</button></div>`}
+  <div class="cnav2"><button class="chipb" data-cal-today>Today</button>${selNav()}<button class="btn go" data-ev-new="">＋ Add</button></div>`}
+const selNav=()=>selMode?`<button class="chipb" data-sel="day">${curTab==="week"?"Whole week":"Whole day"}</button>`:`<button class="chipb" data-sel="start">Select</button>`;
 function stripHTML(sel){
   const t=todayJP(),start=addDays(sel,-3);let o=`<div class="strip">`;
   for(let i=0;i<10;i++){const d=addDays(start,i),n=evsOn(d).length;
@@ -785,7 +820,7 @@ function listHTML(){
   list.forEach(ev=>{if(ev.date!==day){if(day){endLeg();o+=`</div>`}day=ev.date;legs=legsFor(day);o+=`<div class="day${ev.date===today?" today":""}${ev.date<today?" past":""}" id="ld-${ev.date}"><h3>${esc(fmtDay(ev.date))}${ev.date===today?` <span class="tnow">Today</span>`:""}</h3>`}
     legs.filter(g=>g.to===ev.id).forEach(g=>o+=legRow(g));
     const L=evLoc(ev),c=evColor(ev);
-    o+=`<button class="ev" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end))+(overnight(ev)?" (next day)":""):""):"All day"}${L?" · "+esc(L.name):""}</small>${L&&L.d?`<small class="evd2">${esc(L.d)}</small>`:""}${(()=>{const g=goingNames(ev);return g.length?`<small class="gl">Going: ${esc(g.join(", "))}</small>`:""})()}</span>${meGoing(ev.id)?`<span class="gme" aria-label="You're going">✓</span>`:""}</button>`});
+    o+=`<button class="ev${selMode&&selSet.has(ev.id)?" picked":""}" data-ev-open="${esc(ev.id)}" style="--c:${c}"><span class="evb"><b>${esc(ev.title)}</b><small>${ev.time?esc(fmtTime(ev.time))+(ev.end?"–"+esc(fmtTime(ev.end))+(overnight(ev)?" (next day)":""):""):"All day"}${L?" · "+esc(L.name):""}</small>${L&&L.d?`<small class="evd2">${esc(L.d)}</small>`:""}${(()=>{const g=goingNames(ev);return g.length?`<small class="gl">${avs(ev,8)} ${esc(g.join(", "))}</small>`:""})()}</span>${selMode&&selSet.has(ev.id)?`<span class="selck" aria-label="Selected">✓</span>`:meGoing(ev.id)?`<span class="gme" aria-label="You're going">✓</span>`:""}</button>`});
   endLeg();return o+`</div></div>`;
 }
 function calHTML(mode){
@@ -793,9 +828,9 @@ function calHTML(mode){
   if(eventsOff)return `<div class="box"><h3>Shared calendar</h3><p class="note">The calendar needs a one-time update to the trip's Firebase rules. Ask whoever set up the trip.</p></div>`;
   const sel=calSel();
   if(mode==="week"){const ws=weekStart(sel),days=[...Array(7)].map((_,i)=>addDays(ws,i));
-    return calNav(`${fmtShort(ws,{month:"short",day:"numeric"})} – ${fmtShort(days[6],{month:days[6].slice(5,7)!==ws.slice(5,7)?"short":undefined,day:"numeric"})}`,tripDayLabel(sel))+gridHTML(days,true)}
-  if(mode==="list")return `<div class="cnav2"><span class="note" style="flex:1">Every plan · Japan time</span><button class="btn go" data-ev-new="">＋ Add</button></div>`+listHTML();
-  return calNav(fmtDay(sel),tripDayLabel(sel))+stripHTML(sel)+gridHTML([sel],false)+(legsFor(sel).length?`<p class="note" style="font-size:12.5px">Travel times on the right are rough guesses from distance. Tap one for the real route in Google Maps.</p>`:"")+freeHTML(sel)+dayMapHTML(sel);
+    return calNav(`${fmtShort(ws,{month:"short",day:"numeric"})} – ${fmtShort(days[6],{month:days[6].slice(5,7)!==ws.slice(5,7)?"short":undefined,day:"numeric"})}`,tripDayLabel(sel))+gridHTML(days,true)+selBar()}
+  if(mode==="list")return `<div class="cnav2"><span class="note" style="flex:1">Every plan · Japan time</span>${selMode?"":selNav()}<button class="btn go" data-ev-new="">＋ Add</button></div>`+listHTML()+selBar();
+  return calNav(fmtDay(sel),tripDayLabel(sel))+stripHTML(sel)+gridHTML([sel],false)+selBar()+whoHTML(sel)+(legsFor(sel).length?`<p class="note" style="font-size:12.5px">Travel times on the right are rough guesses from distance. Tap one for the real route in Google Maps.</p>`:"")+freeHTML(sel)+dayMapHTML(sel);
 }
 const calView={
   tabs:[["day","Day"],["week","Week"],["list","List"]],
@@ -934,6 +969,7 @@ function edgeColor(){
   const m=document.querySelector('meta[name="theme-color"]');if(m&&bar&&!bar.startsWith("var"))m.content=bar;
 }
 function show(key){
+  if(key!=="cal"){selMode=false;selSet.clear()}
   if(!key||!(D[key]||key==="other"||key==="cal")){home.style.display="";view.style.display="none";cur=null;if(LM){LM.remove();LM=null}if(TM){try{TM.remove()}catch(e){}TM=null}if(DM){try{DM.remove()}catch(e){}DM=null}edgeColor();return}
   curKey=key;cur=key==="other"?otherView:key==="cal"?calView:cityView(key);
   top.style.background=`var(--${key})`;top.style.color=`var(--${key}-ink)`;setTimeout(edgeColor);
@@ -977,12 +1013,13 @@ document.getElementById("view").addEventListener("click",e=>{
   const th=e.target.closest("[data-theme-id]");if(th){applyTheme(th.dataset.themeId);draw();edgeColor();return}
   const ce=e.target.closest("[data-cal]");if(ce){openEv({place:ce.dataset.cal});return}
   const en=e.target.closest("[data-ev-new]");if(en){openEv();return}
-  const eo=e.target.closest("[data-ev-open]");if(eo){openEvDetail(eo.dataset.evOpen);return}
+  const sa=e.target.closest("[data-sel]");if(sa){selAction(sa.dataset.sel);return}
+  const eo=e.target.closest("[data-ev-open]");if(eo){if(selMode&&!eo.closest(".who2")){const id=eo.dataset.evOpen;selSet.has(id)?selSet.delete(id):selSet.add(id);draw(true);return}openEvDetail(eo.dataset.evOpen);return}
   const cs=e.target.closest("[data-cal-step]");if(cs){calStep(+cs.dataset.calStep);return}
   if(e.target.closest("[data-cal-today]")){setCalDay(todayJP());draw();return}
   const cd=e.target.closest("[data-cal-day]");if(cd){setCalDay(cd.dataset.calDay);if(curTab==="week"){curTab="day";ls.set("jgh-tab-cal","day")}draw();return}
   if(e.target.closest(".ltag"))return;   // travel tag: just follow the link
-  const sl=e.target.closest("[data-cal-slot]");if(sl){const r=sl.getBoundingClientRect(),g=sl.closest(".cg"),H=parseFloat(getComputedStyle(g).getPropertyValue("--H")),
+  const sl=e.target.closest("[data-cal-slot]");if(sl&&selMode)return;if(sl){const r=sl.getBoundingClientRect(),g=sl.closest(".cg"),H=parseFloat(getComputedStyle(g).getPropertyValue("--H")),
     m=Math.floor(((e.clientY-r.top)/H+ +g.dataset.h0)*2)/2,h=Math.min(23,Math.floor(m)),mm=m%1?"30":"00";openEv({date:sl.dataset.calSlot,time:String(h).padStart(2,"0")+":"+mm});return}
   const ee=e.target.closest("[data-ev-edit]");if(ee){openEv({id:ee.dataset.evEdit});return}
   const ed=e.target.closest("[data-ev-del]");if(ed){if(confirm("Remove this event for everyone?"))TripSync.removeItem(trip.code,"events",ed.dataset.evDel).catch(er=>alert("Couldn't remove it: "+er.message));return}
