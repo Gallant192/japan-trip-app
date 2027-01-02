@@ -78,7 +78,9 @@ nara:{
 }};
 
 const GID={"Surugaya Akihabara (game store)":"ChIJ3xEG1x2MGGARg82UkZdwYqo","Super Potato":"ChIJcUJuHqeOGGARd-7iN1Ijt2k","Retro Game Camp":"ChIJVVVVVRyMGGAR8QB6o6jL2og","Mandarake Nakano":"ChIJe68Dxs7zGGARjszCU53Vjyc","Mandarake Shibuya":"ChIJF2HRSKiMGGAR1qOAPQK1yko","Tower Records Shibuya":"ChIJ1Ya6fqiMGGAR8FTtP_6yeMg","Bic Camera Shibuya East":"ChIJ96xsBliLGGARbRP7edDwwog","Pokémon Center Mega Tokyo":"ChIJJWdNBG-NGGARVcT12Z5mXFw","Pokémon Center Tokyo DX & Pokémon Café":"ChIJCVAO3leJGGARvCoZ_hJkye4","Shibuya PARCO: Pokémon, Nintendo & Gundam":"ChIJm2vuYQCNGGARgIyy4mCFk88","THE GUNDAM BASE TOKYO":"ChIJIy1S0_mJGGAR2d0UgvPKUPg","Hikarigaoka (Digimon Adventure)":"ChIJ61_u4zDtGGARJdls-6VmOF0","animate Ikebukuro":"ChIJi0VhQ2-NGGARGsbajebyPVA","Ghibli Museum":"ChIJLYwD5TTuGGARBZKEP5BV4U0","Shin-Bungeiza":"ChIJvSWGGGeNGGARuxkd_FzsKwc","Shinjuku Wald 9":"ChIJSZWNWtuMGGARreT4_9UTBzg","Suruga-ya Kyoto Teramachi":"ChIJmZEAEb4IAWARsM8HNlc2lFw","Nintendo KYOTO":"ChIJ3dxPvegJAWARjuprBYA4hJE","Mandarake Kyoto":"ChIJPcvYqC8JAWARAxqMk9rhHOc","TOWER VINYL Kyoto":"ChIJt-Hr4RAJAWARrtbIXPpa-yM","Jet Set Kyoto":"ChIJTUHy95IIAWARRBqu7ixLkFI","BOOKOFF (Sanjo)":"ChIJ_aKMkOwIAWARSd32vjbIvnU","Pokémon Center Kyoto":"ChIJVVVVVZQIAWARUox_Y6uZHzw","Kyoto International Manga Museum":"ChIJh1qJf4YIAWARTAOFMHrSHvI","Demachiza":"ChIJEVPGZmgIAWARlmkd2cbpCbw","MOVIX Kyoto":"ChIJk2Q_t5MIAWARUmAO-4GNNFk"};
-const look=p=>p.id?(p.link||`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.n+" "+(p.a||p.lat+","+p.lng))}`):`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(GID[p.n]?p.n:p.n+" "+p.a)}${GID[p.n]?`&query_place_id=${GID[p.n]}`:""}`;
+// Links people add only ever become plain web links; anything else (javascript:, data:, odd quotes) is dropped.
+const okUrl=u=>typeof u==="string"&&/^https?:\/\/[^\s"'<>`]+$/i.test(u.trim())?esc(u.trim()):"";
+const look=p=>p.id?(okUrl(p.link)||`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.n+" "+(p.a||p.lat+","+p.lng))}`):`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(GID[p.n]?p.n:p.n+" "+p.a)}${GID[p.n]?`&query_place_id=${GID[p.n]}`:""}`;
 const phrases=[["これは動きますか？","Kore wa ugokimasu ka?","Does this work?"],["箱と説明書はありますか？","Hako to setsumeisho wa arimasu ka?","Does it have the box and manual?"],["免税できますか？","Menzei dekimasu ka?","Can I buy this tax-free?"],["レコードはどこですか？","Rekōdo wa doko desu ka?","Where are the records?"],["アニメのサントラはありますか？","Anime no santora wa arimasu ka?","Do you have anime soundtracks?"],["カードで払えますか？","Kādo de haraemasu ka?","Can I pay by card?"],["これをください","Kore o kudasai","I'll take this, please"],["ありがとうございます","Arigatō gozaimasu","Thank you"]];
 
 const CAT={games:"Games",vinyl:"Vinyl & music",anime:"Anime & figures",pokemon:"Pokémon",gundam:"Gundam",digimon:"Digimon",electronics:"Electronics",arcade:"Arcades",books:"Books & manga",
@@ -679,7 +681,7 @@ function findPlace(ref){for(const k of CITIES){const l=placesOf(k),i=l.findIndex
 function evLoc(ev){
   const f=ev.place?findPlace(ev.place):null;
   if(f)return{name:f.p.n,lat:f.p.lat,lng:f.p.lng,link:look(f.p),k:f.k,i:f.i,c:f.p.c,d:f.p.d||"",a:f.p.a||"",h:f.p.h||""};
-  if(ev.lat!=null)return{name:ev.ln||ev.a||"Location",lat:ev.lat,lng:ev.lng,link:ev.link||`https://www.google.com/maps/search/?api=1&query=${ev.lat},${ev.lng}`};
+  if(ev.lat!=null)return{name:ev.ln||ev.a||"Location",lat:ev.lat,lng:ev.lng,link:okUrl(ev.link)||`https://www.google.com/maps/search/?api=1&query=${ev.lat},${ev.lng}`};
   return null;
 }
 
